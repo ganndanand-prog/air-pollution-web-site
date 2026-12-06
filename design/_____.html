@@ -1,0 +1,344 @@
+<!DOCTYPE html><html lang="mn"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Бараа — Агаар УБ</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="547ded34e9864596===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sky-top': '#ECEEF1',
+        'sky-mid': '#F3F4F6',
+        'sky-bottom': '#FAFAFB',
+        'smog-top': '#E4DCD2',
+        'smog-mid': '#EFE9E2',
+        'smog-bottom': '#F8F6F3',
+        'aqi-good': '#68A87A',
+        'aqi-moderate': '#D9B44A',
+        'aqi-sensitive': '#D98A4E',
+        'aqi-unhealthy': '#CF7373',
+        'aqi-very-unhealthy': '#9E7EB5',
+        'aqi-hazardous': '#4B5563',
+        'light-primary': '#2F6B8C',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#ECEEF1',
+        'light-on-primary-container': '#1C1E21',
+        'light-secondary': '#44617D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#BFDDFE',
+        'light-on-secondary-container': '#45627E',
+        'light-tertiary': '#7F5700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D59611',
+        'light-on-tertiary-container': '#4D3300',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FF',
+        'light-on-background': '#181C20',
+        'light-surface': '#F7F9FF',
+        'light-surface-dim': '#D7DAE0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F4FA',
+        'light-surface-container': '#EBEEF4',
+        'light-surface-container-high': '#E5E8EF',
+        'light-surface-container-highest': '#E0E2E9',
+        'light-on-surface': '#181C20',
+        'light-surface-variant': '#DCE3EF',
+        'light-on-surface-variant': '#404751',
+        'light-outline': '#707882',
+        'light-outline-variant': '#DCE3EF',
+        'dark-primary': '#98CBFF',
+        'dark-on-primary': '#003354',
+        'dark-primary-container': '#4FA8F2',
+        'dark-on-primary-container': '#003B61',
+        'dark-secondary': '#ACC9EA',
+        'dark-on-secondary': '#13324D',
+        'dark-secondary-container': '#2E4B67',
+        'dark-on-secondary-container': '#9EBBDB',
+        'dark-tertiary': '#FFBA3B',
+        'dark-on-tertiary': '#432C00',
+        'dark-tertiary-container': '#D59611',
+        'dark-on-tertiary-container': '#4D3300',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101418',
+        'dark-on-background': '#E0E2E9',
+        'dark-surface': '#101418',
+        'dark-surface-dim': '#101418',
+        'dark-surface-bright': '#36393E',
+        'dark-surface-container-lowest': '#0B0F13',
+        'dark-surface-container-low': '#181C20',
+        'dark-surface-container': '#1C2025',
+        'dark-surface-container-high': '#262A2F',
+        'dark-surface-container-highest': '#31353A',
+        'dark-on-surface': '#E0E2E9',
+        'dark-surface-variant': '#404751',
+        'dark-on-surface-variant': '#BFC7D2',
+        'dark-outline': '#8A919C',
+        'dark-outline-variant': '#404751',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Commissioner"', 'sans-serif'],
+        'headline': ['"Commissioner"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '76px', letterSpacing: '-2px', fontWeight: '200' }],
+        'display-xl-mobile': ['64px', { lineHeight: '68px', letterSpacing: '-1.5px', fontWeight: '200' }],
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '300' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '300' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@200;300;400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="font-body text-light-on-surface antialiased">
+  <div id="products-shell" class="min-h-screen flex flex-col justify-between bg-gradient-to-b from-sky-top via-sky-mid to-sky-bottom transition-colors duration-surface-enter ease-surface-enter">
+    <!-- Top Header -->
+    <header class="px-gutter-lg pt-gutter-xl pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Санал болгож буй бараа</h1>
+        <span id="products-subtitle" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Агаарын бохирдлоос хамгаалах</span>
+      </div>
+      <div role="tablist" aria-label="Агаарын төлөв" class="inline-flex items-center gap-gutter-xs bg-light-surface-container-lowest/40 p-gutter-xs rounded-full border border-light-surface-container-lowest/60 shrink-0">
+        <button id="prod-btn-clean" role="tab" aria-selected="true" type="button" onclick="setProdAirState(&#39;clean&#39;)" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm transition-colors duration-state-change">Цэвэр</button>
+        <button id="prod-btn-smog" role="tab" aria-selected="false" type="button" onclick="setProdAirState(&#39;smog&#39;)" class="px-gutter-md py-gutter-xs rounded-full text-light-on-surface font-label text-label-sm transition-colors duration-state-change">Утаатай</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-md">
+      <!-- UX Group Selector -->
+      <div role="group" aria-label="Хэрэглэгчийн бүлэг" class="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs">
+        <button type="button" data-prod-ux="general" onclick="setProdUxGroup(&#39;general&#39;)" aria-pressed="true" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">Бүгд</button>
+        <button type="button" data-prod-ux="child" onclick="setProdUxGroup(&#39;child&#39;)" aria-pressed="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm border border-light-outline-variant/60 transition-colors duration-state-change">Хүүхэд</button>
+        <button type="button" data-prod-ux="elderly" onclick="setProdUxGroup(&#39;elderly&#39;)" aria-pressed="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm border border-light-outline-variant/60 transition-colors duration-state-change">Ахмад</button>
+        <button type="button" data-prod-ux="pregnant" onclick="setProdUxGroup(&#39;pregnant&#39;)" aria-pressed="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm border border-light-outline-variant/60 transition-colors duration-state-change">Жирэмсэн</button>
+        <button type="button" data-prod-ux="respiratory" onclick="setProdUxGroup(&#39;respiratory&#39;)" aria-pressed="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm border border-light-outline-variant/60 transition-colors duration-state-change">Амьсгал</button>
+      </div>
+
+      <!-- Recommendation Summary -->
+      <div class="bg-light-surface-container-lowest/95 border border-light-outline-variant/60 rounded-md px-gutter-lg py-gutter-sm flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-[18px] text-light-primary shrink-0" aria-hidden="true">recommend</span>
+        <p id="prod-ux-note" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Цэвэр үед өдөр тутмын хамгаалалт болон гэрийн чийгшилд анхаарна уу.</p>
+      </div>
+
+      <!-- Product 1: Mask -->
+      <article id="prod-card-mask" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest/95 border border-light-outline-variant/60 rounded-md p-gutter-lg flex items-center gap-gutter-lg transition-colors duration-state-change">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrB-bMYZoRK19UPCdSNWEF4J6_zRliHl7POzDUR0PqJfYR9nqDmYwz2CzRcWuWEea9Vn3eRDp9QDUwG5rViQmpCVM4f-IML21SY27KaD3KumkujDkhGa6wxzm-HZoW7E7_oZt3ooeckU1EaBvH5v7YguOM5n1opa18QBHdV-mUWqwzAk_ThS8QFFXG1So6nbMgbw-ifEZdTdKfeeuZgAyXMFaow9Jh_aK-GVUqnnShQjA9SSwoW3fA" alt="N95 Амны хаалт" class="w-20 h-20 rounded-sm object-cover shrink-0 border border-light-outline-variant/50" data-stitch-original-src="33eebdeccfaf948f===../../images/product_mask.jpg">
+        <div class="flex-1 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">N95 Амны хаалт</h2>
+            <span id="prod-tag-mask" data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant">Гадаа</span>
+          </div>
+          <p id="prod-desc-mask" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">PM2.5 шүүлт 95% • 5 ширхэг</p>
+          <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums text-light-primary">18,000₮</span>
+        </div>
+      </article>
+
+      <!-- Product 2: Air Purifier -->
+      <article id="prod-card-purifier" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest/95 border border-light-outline-variant/60 rounded-md p-gutter-lg flex items-center gap-gutter-lg transition-colors duration-state-change">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAE0W-V699x1e-HID7OvbXf6uVCX7dTWEiao4n80SrgDXqiaqMOycNb67Ll4xDSmh7pZ8shG_m9ikvSPYaKnoTR2ydDCHHS87lN_fPl9anIlsAau46aYNymwj0NbSmcNXy5q5S_9dJynLjHn8RMS0NiJumbD2jS8O9GkM3D1L2g473-JU8vM-jsDKqN8k6-6ZSNtpfh92SRBtZRtw2LemUAC8sFhy4ZOKQvdiqZOOVI30BaGImqICRgTC_n" alt="HEPA Агаар шүүгч" class="w-20 h-20 rounded-sm object-cover shrink-0 border border-light-outline-variant/50" data-stitch-original-src="ffe5d3d02b9a54cf===../../images/product_purifier.jpg">
+        <div class="flex-1 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">HEPA Агаар шүүгч</h2>
+            <span id="prod-tag-purifier" data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant">Гэрт</span>
+          </div>
+          <p id="prod-desc-purifier" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">45 м² хүртэлх өрөөнд</p>
+          <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums text-light-primary">490,000₮</span>
+        </div>
+      </article>
+
+      <!-- Product 3: Humidifier -->
+      <article id="prod-card-humidifier" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest/95 border border-light-outline-variant/60 rounded-md p-gutter-lg flex items-center gap-gutter-lg transition-colors duration-state-change">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBGHjZAny3NPrQHF9NU38yimS1VmA50MfEb8J3p5X2V9XBpNfdzCoM7EmMjU77v1Knz5x2xgl7BHhy4j2y7KPjpICnvUi7L0lpOl-LBoXd_-oBfkv8PO6ZEYmKejB9iDLr4g6vylxam-lk78UTkGLHvkHbJ-IhhcdbWCFiMqUBQtK2wXyRXqTXW9SwBq1hT7vdnnqNF4SCpQxv2U3aiTONJmsdEinW7qDOWy6f7sddIQqTedPGNwOihny-pjA" alt="Агаар чийгшүүлэгч" class="w-20 h-20 rounded-sm object-cover shrink-0 border border-light-outline-variant/50" data-stitch-original-src="520c4f8861723259===../../images/product_humidifier.jpg">
+        <div class="flex-1 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Агаар чийгшүүлэгч</h2>
+            <span id="prod-tag-humidifier" data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant">Чийгшил</span>
+          </div>
+          <p id="prod-desc-humidifier" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Хуурай агаарыг тэнцвэржүүлнэ</p>
+          <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums text-light-primary">165,000₮</span>
+        </div>
+      </article>
+    </main>
+
+    <!-- Bottom 4-Tab Navigation -->
+    <nav class="sticky bottom-0 z-20 bg-light-surface-container-lowest border-t border-light-outline-variant">
+      <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon">
+        <div role="tablist" aria-label="Үндсэн цэс" class="grid grid-cols-4 px-gutter-sm py-gutter-sm">
+          <a href="../today/Today.html" role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">wb_sunny</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Өнөөдөр</span>
+          </a>
+          <a href="../map/Map.html" role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">map</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Газрын зураг</span>
+          </a>
+          <a href="../advice/Advice.html" role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">health_and_safety</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Зөвлөгөө</span>
+          </a>
+          <a href="../products/Products.html" role="tab" aria-selected="true" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-light-primary">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">shopping_bag</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Бараа</span>
+          </a>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    let prodAirState = 'clean';
+    let prodUxGroup = 'general';
+
+    const prodNotes = {
+      clean: {
+        general: 'Цэвэр үед өдөр тутмын хамгаалалт болон гэрийн чийгшилд анхаарна уу.',
+        child: 'Хүүхдийн өрөөний чийгшлийг тэнцвэржүүлэхэд чийгшүүлэгч тохиромжтой.',
+        elderly: 'Өвлийн хуурай агаарт амьсгалын замыг хамгаалах чийгшүүлэгч хэрэгтэй.',
+        pregnant: 'Гэрийн агаарын чийгшил, цэвэр байдлыг тогтмол хадгалаарай.',
+        respiratory: 'Хүйтэн агаарт гарахдаа амны хаалт болон гэрийн шүүгч ашиглаарай.'
+      },
+      smog: {
+        general: 'Утаатай үед N95 амны хаалт болон HEPA агаар шүүгч нэн тэргүүнд хэрэгтэй.',
+        child: 'Хүүхдийн өрөөнд HEPA шүүгч + чийгшүүлэгч хамт ажиллуулахыг зөвлөнө.',
+        elderly: 'Ахмад настны амрах өрөөнд HEPA агаар шүүгч тасралтгүй ажиллуулна уу.',
+        pregnant: 'Гадаа N95 маск, гэртээ HEPA агаар шүүгч заавал хэрэглэнэ үү.',
+        respiratory: 'HEPA шүүгч болон N95 маск нь амьсгалын замын ачааллыг бууруулна.'
+      }
+    };
+
+    const prodHighlights = {
+      clean: {
+        general: [],
+        child: ['humidifier'],
+        elderly: ['humidifier'],
+        pregnant: ['humidifier'],
+        respiratory: ['mask', 'purifier']
+      },
+      smog: {
+        general: ['mask', 'purifier'],
+        child: ['purifier', 'humidifier'],
+        elderly: ['purifier'],
+        pregnant: ['mask', 'purifier'],
+        respiratory: ['purifier', 'mask']
+      }
+    };
+
+    function renderProductsScreen() {
+      const shell = document.getElementById('products-shell');
+      if (prodAirState === 'clean') {
+        shell.className = 'min-h-screen flex flex-col justify-between bg-gradient-to-b from-sky-top via-sky-mid to-sky-bottom transition-colors duration-surface-enter ease-surface-enter';
+      } else {
+        shell.className = 'min-h-screen flex flex-col justify-between bg-gradient-to-b from-smog-top via-smog-mid to-smog-bottom transition-colors duration-surface-enter ease-surface-enter';
+      }
+
+      document.getElementById('prod-ux-note').textContent = prodNotes[prodAirState][prodUxGroup];
+      const activeList = prodHighlights[prodAirState][prodUxGroup];
+
+      const defaults = {
+        mask: 'Гадаа',
+        purifier: 'Гэрт',
+        humidifier: 'Чийгшил'
+      };
+
+      ['mask', 'purifier', 'humidifier'].forEach(key => {
+        const card = document.getElementById('prod-card-' + key);
+        const tag = document.getElementById('prod-tag-' + key);
+        const isHighlighted = activeList.includes(key);
+        card.className = isHighlighted
+          ? 'bg-light-surface-container-lowest border border-light-primary rounded-md p-gutter-lg flex items-center gap-gutter-lg transition-colors duration-state-change'
+          : 'bg-light-surface-container-lowest/95 border border-light-outline-variant/60 rounded-md p-gutter-lg flex items-center gap-gutter-lg transition-colors duration-state-change';
+        tag.textContent = isHighlighted ? 'Зөвлөмж' : defaults[key];
+        tag.className = isHighlighted
+          ? 'font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-primary text-light-on-primary'
+          : 'font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface-variant';
+      });
+    }
+
+    function setProdAirState(state) {
+      prodAirState = state;
+      const btnClean = document.getElementById('prod-btn-clean');
+      const btnSmog = document.getElementById('prod-btn-smog');
+      if (state === 'clean') {
+        btnClean.className = 'px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+        btnSmog.className = 'px-gutter-md py-gutter-xs rounded-full text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+        btnClean.setAttribute('aria-selected', 'true');
+        btnSmog.setAttribute('aria-selected', 'false');
+      } else {
+        btnSmog.className = 'px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+        btnClean.className = 'px-gutter-md py-gutter-xs rounded-full text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+        btnSmog.setAttribute('aria-selected', 'true');
+        btnClean.setAttribute('aria-selected', 'false');
+      }
+      renderProductsScreen();
+    }
+
+    function setProdUxGroup(group) {
+      prodUxGroup = group;
+      document.querySelectorAll('[data-prod-ux]').forEach(btn => {
+        const active = btn.getAttribute('data-prod-ux') === group;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.className = active
+          ? 'shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change'
+          : 'shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/90 text-light-on-surface font-label text-label-sm border border-light-outline-variant/60 transition-colors duration-state-change';
+      });
+      renderProductsScreen();
+    }
+  </script>
+
+
+</body></html>

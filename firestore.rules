@@ -1,0 +1,173 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all client reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Admin = verified project owner or configured admin UID (replace 'ЭНД_UID' with UID from Firebase Auth -> Users)
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid in ['ЭНД_UID'] ||
+        (request.auth.token.email == 'ganndanand@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidAqiLevel(level) {
+      return level is string
+        && level.size() >= 1
+        && level.size() <= 32
+        && level in ['Сайн', 'Дунд', 'Мэдрэмтгий', 'Муу', 'Маш муу', 'Аюултай'];
+    }
+
+    function isValidAirCache(data) {
+      return data.keys().hasAll(['stations', 'avgAqi', 'level', 'updatedAt'])
+        && data.keys().hasOnly(['stations', 'avgAqi', 'level', 'updatedAt'])
+        && data.stations is list
+        && data.stations.size() >= 1
+        && data.stations.size() <= 100
+        && data.stations[0] is map
+        && data.avgAqi is number
+        && data.avgAqi >= 0
+        && data.avgAqi <= 1000
+        && isValidAqiLevel(data.level)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAirReading(data) {
+      return data.keys().hasAll(['avgAqi', 'level', 'stationCount', 'at'])
+        && data.keys().hasOnly(['avgAqi', 'level', 'stationCount', 'at'])
+        && data.avgAqi is number
+        && data.avgAqi >= 0
+        && data.avgAqi <= 1000
+        && isValidAqiLevel(data.level)
+        && data.stationCount is int
+        && data.stationCount >= 1
+        && data.stationCount <= 100
+        && data.at is timestamp
+        && data.at == request.time;
+    }
+
+    function isValidAirInsight(data) {
+      return data.keys().hasAll(['text', 'level', 'createdAt'])
+        && data.keys().hasOnly(['text', 'level', 'createdAt'])
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 500
+        && data.level is string
+        && data.level.size() >= 1
+        && data.level.size() <= 32
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll(['title', 'active', 'views', 'clicks'])
+        && data.keys().hasOnly([
+          'title', 'description', 'imageUrl', 'linkUrl', 'ctaText', 'sponsor',
+          'active', 'views', 'clicks', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 500))
+        && (!('ctaText' in data) || (data.ctaText is string && data.ctaText.size() <= 60))
+        && (!('sponsor' in data) || (data.sponsor is string && data.sponsor.size() <= 100))
+        && data.active is bool
+        && data.views is int
+        && data.views >= 0
+        && data.clicks is int
+        && data.clicks >= 0
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // Air quality cache document (cache/latest), written via Firebase JS SDK in api/air.js (5m cooldown)
+    match /cache/{cacheId} {
+      allow get: if isValidId(cacheId) && cacheId == 'latest';
+      allow list: if false;
+      allow create: if isValidId(cacheId)
+        && cacheId == 'latest'
+        && isValidAirCache(incoming());
+      allow update: if isValidId(cacheId)
+        && cacheId == 'latest'
+        && isValidAirCache(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stations', 'avgAqi', 'level', 'updatedAt'])
+        && (!(existing().updatedAt is timestamp) || request.time > existing().updatedAt + duration.value(5, 'm'));
+      allow delete: if false;
+    }
+
+    // Historical city-average AQI readings (readings/{autoId}), append-only
+    match /readings/{readingId} {
+      allow get: if isValidId(readingId);
+      allow list: if request.query.limit <= 300;
+      allow create: if isValidId(readingId) && isValidAirReading(incoming());
+      allow update, delete: if false;
+    }
+
+    // AI air quality insights (insights/{id}), create-once and immutable
+    match /insights/{insightId} {
+      allow get: if isValidId(insightId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isValidId(insightId) && isValidAirInsight(incoming());
+      allow update, delete: if false;
+    }
+
+    // Sponsored ads: readable when active or by admin; admin creates/edits; public increments views/clicks by +1
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adId)
+        && isValidAd(incoming())
+        && incoming().views == 0
+        && incoming().clicks == 0
+        && (!('createdAt' in incoming()) || incoming().createdAt == request.time)
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isValidId(adId) && isValidAd(incoming()) && (
+        // Admin edits ad fields without touching views/clicks counters or createdAt
+        (isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'imageUrl', 'linkUrl', 'ctaText', 'sponsor', 'active', 'updatedAt'
+          ])
+          && !incoming().diff(existing()).affectedKeys().hasAny(['views', 'clicks', 'createdAt'])
+          && incoming().views == existing().views
+          && incoming().clicks == existing().clicks
+          && (!('updatedAt' in incoming().diff(existing()).affectedKeys()) || incoming().updatedAt == request.time))
+        // Public viewer: increment views by exactly +1
+        || (incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+          && incoming().views == existing().views + 1)
+        // Public viewer: increment clicks by exactly +1
+        || (incoming().diff(existing()).affectedKeys().hasOnly(['clicks'])
+          && incoming().clicks == existing().clicks + 1)
+      );
+      allow delete: if false;
+    }
+
+    // Connectivity probe path (client checks reachability without needing read access)
+    match /test/connection {
+      allow read, write: if false;
+    }
+  }
+}

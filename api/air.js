@@ -1,0 +1,326 @@
+import {
+  Timestamp,
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import { db } from './_firebase.js';
+
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
+const WAQI_BOUNDS_URL = 'https://api.waqi.info/map/bounds/';
+const UB_LATLNG = '47.80,106.70,48.00,107.10';
+
+export function getAqiMeta(aqi) {
+  if (aqi <= 50) {
+    return { level: 'Сайн', mode: 'clean', range: '0–50' };
+  }
+  if (aqi <= 100) {
+    return { level: 'Дунд', mode: 'clean', range: '51–100' };
+  }
+  if (aqi <= 150) {
+    return { level: 'Мэдрэмтгий', mode: 'smog', range: '101–150' };
+  }
+  if (aqi <= 200) {
+    return { level: 'Муу', mode: 'smog', range: '151–200' };
+  }
+  if (aqi <= 300) {
+    return { level: 'Маш муу', mode: 'smog', range: '201–300' };
+  }
+  return { level: 'Аюултай', mode: 'smog', range: '301–500' };
+}
+
+function clamp(num, min, max) {
+  return Math.min(max, Math.max(min, num));
+}
+
+function toTimestampInfo(value) {
+  if (!value) return { ms: 0, iso: null };
+  if (typeof value.toMillis === 'function') {
+    const ms = value.toMillis();
+    return { ms, iso: new Date(ms).toISOString() };
+  }
+  if (typeof value === 'string') {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? { ms, iso: new Date(ms).toISOString() } : { ms: 0, iso: null };
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return { ms: value, iso: new Date(value).toISOString() };
+  }
+  if (typeof value.seconds === 'number') {
+    const ms = value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1e6);
+    return { ms, iso: new Date(ms).toISOString() };
+  }
+  return { ms: 0, iso: null };
+}
+
+function formatStationName(rawName) {
+  if (!rawName || typeof rawName !== 'string') {
+    return { name: 'Улаанбаатар', district: 'Станц' };
+  }
+  const cleaned = rawName
+    .replace(/,\s*Mongolia$/i, '')
+    .replace(/^Ulaanbaatar,\s*/i, '')
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim();
+
+  const parts = cleaned
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return { name: parts[0], district: parts[1] };
+  }
+  return { name: parts[0] || rawName, district: 'Улаанбаатар' };
+}
+
+function computeMarkerLeft(aqi) {
+  const pct = clamp(Math.round((aqi / 300) * 85 + 3), 3, 96);
+  return `${pct}%`;
+}
+
+function computeMapPosition(lat, lng) {
+  const topPct = clamp(Math.round(((47.965 - lat) / (47.965 - 47.865)) * 100), 10, 90);
+  const leftPct = clamp(Math.round(((lng - 106.8) / (107.03 - 106.8)) * 100), 10, 90);
+  return { mapTop: `${topPct}%`, mapLeft: `${leftPct}%` };
+}
+
+export function normalizeWaqiStations(rawList) {
+  const stations = [];
+  for (const item of rawList) {
+    if (!item || item.aqi === undefined || item.aqi === null) {
+      continue;
+    }
+    const rawAqi = String(item.aqi).trim();
+    if (rawAqi === '-' || rawAqi === '') {
+      continue;
+    }
+    const numericAqi = Number(rawAqi);
+    if (!Number.isFinite(numericAqi) || numericAqi < 0) {
+      continue;
+    }
+    const aqi = Math.round(numericAqi);
+    const lat = Number(item.lat);
+    const lng = Number(item.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      continue;
+    }
+
+    const meta = getAqiMeta(aqi);
+    const { name, district } = formatStationName(item.station?.name);
+    const { mapTop, mapLeft } = computeMapPosition(lat, lng);
+    const estimatedPm25 = Math.max(4, Math.round(aqi * 0.42));
+    const estimatedPm10 = Math.max(10, Math.round(aqi * 0.78));
+    const numericUid = Number(item.uid);
+
+    const station = {
+      id: String(item.uid ?? `${lat.toFixed(4)}_${lng.toFixed(4)}`),
+      name,
+      district,
+      aqi,
+      level: meta.level,
+      mode: meta.mode,
+      range: meta.range,
+      markerLeft: computeMarkerLeft(aqi),
+      lat,
+      lng,
+      mapTop,
+      mapLeft,
+      pm25: estimatedPm25,
+      pm10: estimatedPm10,
+      temp: aqi > 150 ? -16 : aqi > 90 ? -9 : -4,
+      wind: aqi > 150 ? 1.2 : aqi > 90 ? 2.1 : 4.2,
+      time: item.station?.time || null,
+    };
+
+    if (Number.isFinite(numericUid) && numericUid > 0) {
+      station.uid = numericUid;
+    }
+
+    stations.push(station);
+  }
+  return stations;
+}
+
+export function summarizeStations(stations) {
+  if (!stations.length) {
+    return {
+      avgAqi: 0,
+      level: 'Сайн',
+      cleanest3: [],
+      dirtiest3: [],
+    };
+  }
+  const total = stations.reduce((sum, s) => sum + s.aqi, 0);
+  const avgAqi = Math.round(total / stations.length);
+  const { level } = getAqiMeta(avgAqi);
+  const sortedAsc = [...stations].sort((a, b) => a.aqi - b.aqi);
+  const cleanest3 = sortedAsc.slice(0, 3);
+  const dirtiest3 = [...sortedAsc].reverse().slice(0, 3);
+
+  return { avgAqi, level, cleanest3, dirtiest3 };
+}
+
+export async function fetchRecentHistory() {
+  const cutoff = Timestamp.fromMillis(Date.now() - HISTORY_WINDOW_MS);
+  const q = query(
+    collection(db, 'readings'),
+    where('at', '>=', cutoff),
+    orderBy('at', 'asc'),
+    limit(288)
+  );
+  const snap = await getDocs(q);
+
+  return snap.docs.map((docSnap) => {
+    const data = docSnap.data();
+    const { iso } = toTimestampInfo(data.at);
+    const avg = Number(data.avgAqi) || 0;
+    return {
+      at: iso || new Date().toISOString(),
+      avgAqi: avg,
+      level: data.level || getAqiMeta(avg).level,
+      stationCount: Number(data.stationCount) || 0,
+    };
+  });
+}
+
+export async function fetchFromWaqi(token) {
+  const url = `${WAQI_BOUNDS_URL}?latlng=${UB_LATLNG}&token=${encodeURIComponent(token)}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`WAQI HTTP error: ${response.status}`);
+  }
+
+  const payload = await response.json();
+  if (payload.status !== 'ok' || !Array.isArray(payload.data)) {
+    throw new Error('WAQI returned invalid status');
+  }
+
+  return normalizeWaqiStations(payload.data);
+}
+
+export async function readFreshCache() {
+  const cacheRef = doc(db, 'cache', 'latest');
+  const cacheSnap = await getDoc(cacheRef);
+  if (!cacheSnap.exists()) {
+    return null;
+  }
+
+  const cached = cacheSnap.data();
+  const { ms: updatedAtMs, iso: updatedAtIso } = toTimestampInfo(cached?.updatedAt);
+  if (!updatedAtMs || Date.now() - updatedAtMs >= CACHE_TTL_MS) {
+    return null;
+  }
+
+  const cachedStations = Array.isArray(cached.stations) ? cached.stations : [];
+  if (!cachedStations.length) {
+    return null;
+  }
+
+  const computed = summarizeStations(cachedStations);
+  const history = await fetchRecentHistory();
+
+  return {
+    stations: cachedStations,
+    avgAqi: typeof cached.avgAqi === 'number' ? cached.avgAqi : computed.avgAqi,
+    level: cached.level || computed.level,
+    cleanest3: computed.cleanest3,
+    dirtiest3: computed.dirtiest3,
+    updatedAt: updatedAtIso,
+    history,
+    source: 'cache',
+  };
+}
+
+export default async function handler(req, res) {
+  if (req.method && req.method !== 'GET') {
+    res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+
+  try {
+    // 1. Read Firestore cache/latest; if updatedAt < 10 min ago, return it without calling WAQI
+    const cachedResponse = await readFreshCache();
+    if (cachedResponse) {
+      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      res.status(200).json(cachedResponse);
+      return;
+    }
+
+    // 2. Otherwise fetch from WAQI
+    const waqiToken = process.env.WAQI_TOKEN;
+    if (!waqiToken) {
+      res.status(500).json({ error: 'WAQI_TOKEN тохируулагдаагүй байна.' });
+      return;
+    }
+
+    const rawStations = await fetchFromWaqi(waqiToken);
+    const stations = rawStations.slice(0, 100);
+    if (!stations.length) {
+      res.status(502).json({ error: 'WAQI-аас хүчинтэй станцын өгөгдөл олдсонгүй.' });
+      return;
+    }
+
+    // 3. Compute per-station levels, city avg AQI, cleanest 3 & dirtiest 3
+    const { avgAqi, level, cleanest3, dirtiest3 } = summarizeStations(stations);
+
+    // 4. Save cache/latest and readings/{autoId} with exact field names & serverTimestamp()
+    const cacheRef = doc(db, 'cache', 'latest');
+    try {
+      await Promise.all([
+        setDoc(cacheRef, {
+          stations,
+          avgAqi,
+          level,
+          updatedAt: serverTimestamp(),
+        }),
+        addDoc(collection(db, 'readings'), {
+          avgAqi,
+          level,
+          stationCount: stations.length,
+          at: serverTimestamp(),
+        }),
+      ]);
+    } catch (writeErr) {
+      const freshAfterRace = await readFreshCache();
+      if (freshAfterRace) {
+        res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+        res.status(200).json(freshAfterRace);
+        return;
+      }
+      throw writeErr;
+    }
+
+    const history = await fetchRecentHistory();
+    const updatedAt = new Date().toISOString();
+
+    // 5. Return JSON
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+    res.status(200).json({
+      stations,
+      avgAqi,
+      level,
+      cleanest3,
+      dirtiest3,
+      updatedAt,
+      history,
+      source: 'waqi',
+    });
+  } catch (err) {
+    console.error('api/air error:', err instanceof Error ? err.message : 'Unknown error');
+    res.status(500).json({ error: 'Агаарын чанарын мэдээлэл татахад алдаа гарлаа.' });
+  }
+}

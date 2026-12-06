@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "AirCache": {
+      "title": "AirCache",
+      "description": "Cached Ulaanbaatar air quality snapshot stored at cache/latest",
+      "type": "object",
+      "properties": {
+        "stations": {
+          "type": "array",
+          "description": "Normalized air quality monitoring stations"
+        },
+        "avgAqi": {
+          "type": "number",
+          "description": "City-wide average AQI"
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "City-wide AQI level label"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last WAQI fetch"
+        }
+      },
+      "required": ["stations", "avgAqi", "level", "updatedAt"]
+    },
+    "AirReading": {
+      "title": "AirReading",
+      "description": "Historical city average AQI reading point stored with auto-generated ID",
+      "type": "object",
+      "properties": {
+        "avgAqi": {
+          "type": "number",
+          "description": "City-wide average AQI at reading time"
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "City-wide AQI level label"
+        },
+        "stationCount": {
+          "type": "number",
+          "description": "Number of valid stations included in reading"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of reading"
+        }
+      },
+      "required": ["avgAqi", "level", "stationCount", "at"]
+    },
+    "AirInsight": {
+      "title": "AirInsight",
+      "description": "Immutable AI-generated air quality explanation created once per snapshot",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Concise AI air quality explanation text"
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "City-wide AQI level label associated with the insight"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the insight was generated"
+        }
+      },
+      "required": ["text", "level", "createdAt"]
+    },
+    "Ad": {
+      "title": "Ad",
+      "description": "Sponsored air-protection product or partner advertisement managed by admins with public view/click counters",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Advertisement headline"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Advertisement body copy"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Advertisement image URL"
+        },
+        "linkUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Destination URL when clicked"
+        },
+        "ctaText": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Call-to-action button label"
+        },
+        "sponsor": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Sponsor or advertiser name"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the advertisement is publicly visible"
+        },
+        "views": {
+          "type": "integer",
+          "description": "Impression counter (starts at 0, incremented by +1)"
+        },
+        "clicks": {
+          "type": "integer",
+          "description": "Click counter (starts at 0, incremented by +1)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last admin update server timestamp"
+        }
+      },
+      "required": ["title", "active", "views", "clicks"]
+    }
+  },
+  "firestore": {
+    "/cache/{cacheId}": {
+      "schema": {
+        "$ref": "#/entities/AirCache"
+      },
+      "description": "Air quality cache document (cache/latest)"
+    },
+    "/readings/{readingId}": {
+      "schema": {
+        "$ref": "#/entities/AirReading"
+      },
+      "description": "Historical city-average AQI readings with auto-generated document IDs"
+    },
+    "/insights/{insightId}": {
+      "schema": {
+        "$ref": "#/entities/AirInsight"
+      },
+      "description": "Immutable AI air quality insights created once without updates or deletes"
+    },
+    "/ads/{adId}": {
+      "schema": {
+        "$ref": "#/entities/Ad"
+      },
+      "description": "Advertisements readable when active or by admin, managed by admin, with atomic +1 view/click counters"
+    }
+  }
+}

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concept: Цэвэрхэн Цэнхэр — Агаар УБ</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'canvas-top': '#DDEAF6',
+            'canvas-mid': '#EBF3FA',
+            'canvas-bottom': '#F7FAFD',
+            'surface-card': '#FFFFFF',
+            'ink-primary': '#18222D',
+            'ink-muted': '#526273',
+            'border-hairline': '#D8E3EE',
+            'accent-blue': '#2F6B8C',
+            'accent-green': '#68A87A',
+            'accent-amber': '#D9A74A',
+            'accent-coral': '#D97B66',
+            'accent-purple': '#9577AE',
+            'accent-burgundy': '#854D5E',
+          },
+          fontFamily: {
+            'display': ['"Commissioner"', 'sans-serif'],
+            'body': ['"Commissioner"', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden; white-space: nowrap; vertical-align: middle; }</style>
+</head>
+<body class="font-body text-ink-primary antialiased">
+  <div class="min-h-screen flex flex-col justify-between bg-gradient-to-b from-canvas-top via-canvas-mid to-canvas-bottom">
+    <!-- Header -->
+    <header class="px-4 pt-6 pb-2 flex items-center justify-between">
+      <div class="flex flex-col">
+        <div class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px] text-accent-blue" aria-hidden="true">location_on</span>
+          <h1 class="text-[20px] font-semibold leading-tight">Улаанбаатар</h1>
+        </div>
+        <span class="text-[12px] font-medium text-ink-muted pl-6">Сүхбаатар • 14:20</span>
+      </div>
+      <span class="text-[12px] font-medium bg-surface-card border border-border-hairline px-3 py-1 rounded-full text-accent-blue">Цэвэрхэн Цэнхэр</span>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-1 px-4 py-3 flex flex-col gap-3.5">
+      <!-- Hero AQI Ring -->
+      <section class="flex flex-col items-center py-2">
+        <div class="w-36 h-36 rounded-full bg-surface-card border-[6px] border-accent-green flex flex-col items-center justify-center gap-1">
+          <span class="text-[12px] font-medium text-ink-muted">AQI</span>
+          <span class="text-[56px] font-extralight leading-none tabular-nums">42</span>
+          <span class="text-[12px] font-semibold bg-accent-green/20 text-ink-primary px-3 py-0.5 rounded-full">Сайн</span>
+        </div>
+      </section>
+
+      <!-- Multi-Color 2x2 Metric Cards -->
+      <section class="grid grid-cols-2 gap-2.5">
+        <article class="bg-surface-card border border-border-hairline rounded-2xl p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-ink-muted">
+              <span class="material-symbols-outlined text-[16px] text-accent-green" aria-hidden="true">blur_on</span>
+              <span class="text-[12px] font-medium">PM2.5</span>
+            </div>
+            <span class="text-[11px] font-semibold text-ink-primary bg-accent-green/20 px-2 py-0.5 rounded-full">Бага</span>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="text-[26px] font-light tabular-nums">10</span>
+            <span class="text-[12px] text-ink-muted">мкг/м³</span>
+          </div>
+          <div class="h-1.5 w-full bg-canvas-mid rounded-full overflow-hidden">
+            <div class="h-full w-1/4 bg-accent-green rounded-full"></div>
+          </div>
+        </article>
+
+        <article class="bg-surface-card border border-border-hairline rounded-2xl p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-ink-muted">
+              <span class="material-symbols-outlined text-[16px] text-accent-amber" aria-hidden="true">grain</span>
+              <span class="text-[12px] font-medium">PM10</span>
+            </div>
+            <span class="text-[11px] font-semibold text-ink-primary bg-accent-amber/25 px-2 py-0.5 rounded-full">Дунд</span>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="text-[26px] font-light tabular-nums">28</span>
+            <span class="text-[12px] text-ink-muted">мкг/м³</span>
+          </div>
+          <div class="h-1.5 w-full bg-canvas-mid rounded-full overflow-hidden">
+            <div class="h-full w-2/5 bg-accent-amber rounded-full"></div>
+          </div>
+        </article>
+
+        <article class="bg-surface-card border border-border-hairline rounded-2xl p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-ink-muted">
+              <span class="material-symbols-outlined text-[16px] text-accent-blue" aria-hidden="true">thermostat</span>
+              <span class="text-[12px] font-medium">Дулаан</span>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="text-[26px] font-light tabular-nums">-4°C</span>
+          </div>
+          <div class="h-1.5 w-full bg-canvas-mid rounded-full overflow-hidden">
+            <div class="h-full w-1/3 bg-accent-blue rounded-full"></div>
+          </div>
+        </article>
+
+        <article class="bg-surface-card border border-border-hairline rounded-2xl p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-ink-muted">
+              <span class="material-symbols-outlined text-[16px] text-accent-purple" aria-hidden="true">air</span>
+              <span class="text-[12px] font-medium">Салхи</span>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="text-[26px] font-light tabular-nums">4.2</span>
+            <span class="text-[12px] text-ink-muted">м/с</span>
+          </div>
+          <div class="h-1.5 w-full bg-canvas-mid rounded-full overflow-hidden">
+            <div class="h-full w-1/2 bg-accent-purple rounded-full"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 6-Color Scale -->
+      <section class="bg-surface-card border border-border-hairline rounded-2xl p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[14px] font-semibold">6 түвшний шкал</span>
+          <span class="text-[12px] font-medium text-ink-muted tabular-nums">0–50</span>
+        </div>
+        <div class="relative pt-1">
+          <div class="grid grid-cols-6 gap-1 h-2.5 rounded-full overflow-hidden">
+            <div class="bg-accent-green"></div>
+            <div class="bg-accent-amber"></div>
+            <div class="bg-accent-coral"></div>
+            <div class="bg-accent-coral/80"></div>
+            <div class="bg-accent-purple"></div>
+            <div class="bg-accent-burgundy"></div>
+          </div>
+          <div class="absolute top-0 left-[8%] -translate-x-1/2 w-4 h-4 rounded-full bg-surface-card border-2 border-ink-primary"></div>
+        </div>
+        <div class="grid grid-cols-6 text-center text-[11px] font-medium text-ink-muted">
+          <span>Сайн</span><span>Дунд</span><span>Эмзэг</span><span>Муу</span><span>Хүнд</span><span>Аюул</span>
+        </div>
+      </section>
+
+      <!-- 1 Advice Card -->
+      <article class="bg-surface-card border border-border-hairline rounded-2xl p-4 flex items-start gap-3">
+        <span class="material-symbols-outlined text-[20px] text-accent-blue shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
+        <div class="flex flex-col gap-0.5">
+          <h2 class="text-[14px] font-semibold">Зөвлөгөө</h2>
+          <p class="text-[13px] text-ink-muted leading-snug">Агаар цэвэр байна. Гадаа алхах болон спортоор хичээллэхэд тохиромжтой.</p>
+        </div>
+      </article>
+    </main>
+
+    <!-- Bottom 4 Tabs -->
+    <nav class="sticky bottom-0 bg-surface-card border-t border-border-hairline px-2 py-2 grid grid-cols-4">
+      <a href="#" class="flex flex-col items-center gap-0.5 text-accent-blue">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">wb_sunny</span>
+        <span class="text-[11px] font-medium">Өнөөдөр</span>
+      </a>
+      <a href="../map/Map.html" class="flex flex-col items-center gap-0.5 text-ink-muted">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">map</span>
+        <span class="text-[11px] font-medium">Газрын зураг</span>
+      </a>
+      <a href="../advice/Advice.html" class="flex flex-col items-center gap-0.5 text-ink-muted">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">health_and_safety</span>
+        <span class="text-[11px] font-medium">Зөвлөгөө</span>
+      </a>
+      <a href="../products/Products.html" class="flex flex-col items-center gap-0.5 text-ink-muted">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_bag</span>
+        <span class="text-[11px] font-medium">Бараа</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>
