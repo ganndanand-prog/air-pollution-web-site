@@ -2,19 +2,19 @@ import React, { useState } from 'react';
 import {
   ADVICE_CONTENT,
   AirMode,
-  MAP_GROUP_ADVICE,
+  InsightResponse,
   PRODUCT_HIGHLIGHTS,
   PRODUCT_UX_NOTES,
   PRODUCTS,
   ProductItem,
   ReadingPoint,
   StationData,
-  TODAY_SINGLE_ADVICE,
   UX_GROUPS,
   UxGroupId,
   formatTimeHHMM,
   getAqiVisualTokens,
 } from '../data/airQualityData';
+import { AiInsightCard } from './AiInsightCard';
 import { AqiHistoryChart } from './AqiHistoryChart';
 import { AqiScaleBar } from './AqiScaleBar';
 import { Icon } from './Icon';
@@ -38,6 +38,13 @@ export interface SharedScreenProps {
   onChangeUxGroup: (group: UxGroupId) => void;
   onOpenProduct: (product: ProductItem) => void;
   onRefresh: () => void;
+  insight: InsightResponse | null;
+  insightLoading: boolean;
+  insightError: string | null;
+  onRetryInsight: () => void;
+  isLocating: boolean;
+  locationMessage: string | null;
+  onLocateMe: () => void;
 }
 
 interface TodayScreenProps extends SharedScreenProps {
@@ -55,6 +62,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   onOpenStationPicker,
   onChangeAirMode,
   onRefresh,
+  insight,
+  insightLoading,
+  insightError,
+  onRetryInsight,
+  isLocating,
+  locationMessage,
+  onLocateMe,
 }) => {
   const aqiTokens = getAqiVisualTokens(station.aqi);
 
@@ -102,6 +116,19 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            onClick={onLocateMe}
+            disabled={isLocating}
+            aria-label="Миний байршил"
+            className="h-9 px-2.5 rounded-full bg-white/90 border border-light-outline-variant flex items-center gap-1 text-[12px] font-medium text-light-primary hover:bg-white transition-colors whitespace-nowrap disabled:opacity-50"
+          >
+            <Icon
+              name={isLocating ? 'sync' : 'my_location'}
+              className={`text-[16px] ${isLocating ? 'animate-spin' : ''}`}
+            />
+            <span className="hidden sm:inline">Миний байршил</span>
+          </button>
+          <button
+            type="button"
             onClick={onRefresh}
             disabled={isLoading}
             aria-label="Шинэчлэх"
@@ -121,6 +148,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 px-4 py-3 flex flex-col gap-3.5 max-w-2xl mx-auto w-full">
+        {locationMessage && (
+          <p className="text-[12px] font-medium text-light-on-surface-variant px-1 -mb-1">
+            {locationMessage}
+          </p>
+        )}
         {/* Hero AQI Ring */}
         <section className="flex flex-col items-center py-2">
           <div
@@ -245,16 +277,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           isLoading={isLoading}
         />
 
-        {/* 1 Advice Card */}
-        <article className="bg-white border border-light-outline-variant rounded-2xl p-4 flex items-start gap-3">
-          <Icon name="verified_user" className="text-[20px] text-light-primary shrink-0 mt-0.5" />
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-[14px] font-semibold text-light-on-surface">Зөвлөгөө</h2>
-            <p className="text-[13px] text-light-on-surface-variant leading-snug">
-              {TODAY_SINGLE_ADVICE[airMode]}
-            </p>
-          </div>
-        </article>
+        {/* Per-station AI Insight Card */}
+        <AiInsightCard
+          station={station}
+          insight={insight}
+          isLoading={insightLoading}
+          error={insightError}
+          onRetry={onRetryInsight}
+        />
       </main>
     </>
   );
@@ -266,10 +296,16 @@ export const MapScreen: React.FC<SharedScreenProps> = ({
   cleanest3,
   dirtiest3,
   updatedAt,
-  airMode,
   uxGroup,
   onSelectStation,
   onChangeUxGroup,
+  insight,
+  insightLoading,
+  insightError,
+  onRetryInsight,
+  isLocating,
+  locationMessage,
+  onLocateMe,
 }) => {
   const [rankingTab, setRankingTab] = useState<'cleanest' | 'dirtiest'>('cleanest');
   const displayedStations = rankingTab === 'cleanest' ? cleanest3 : dirtiest3;
@@ -285,12 +321,31 @@ export const MapScreen: React.FC<SharedScreenProps> = ({
             {station.name} • AQI {station.aqi} ({station.level})
           </span>
         </div>
-        <span className="text-[12px] font-medium tabular-nums text-light-on-surface bg-white/80 px-3 py-1 rounded-full border border-light-outline-variant/60 shrink-0">
-          {formatTimeHHMM(updatedAt)}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onLocateMe}
+            disabled={isLocating}
+            className="text-[12px] font-medium text-light-primary bg-white/90 hover:bg-white px-3 py-1 rounded-full border border-light-outline-variant/60 flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+          >
+            <Icon
+              name={isLocating ? 'sync' : 'my_location'}
+              className={`text-[15px] ${isLocating ? 'animate-spin' : ''}`}
+            />
+            <span>Миний байршил</span>
+          </button>
+          <span className="text-[12px] font-medium tabular-nums text-light-on-surface bg-white/80 px-3 py-1 rounded-full border border-light-outline-variant/60 shrink-0">
+            {formatTimeHHMM(updatedAt)}
+          </span>
+        </div>
       </header>
 
       <main className="flex-1 px-4 py-2 flex flex-col gap-3 max-w-3xl mx-auto w-full">
+        {locationMessage && (
+          <p className="text-[12px] font-medium text-light-on-surface-variant px-1 -mb-1">
+            {locationMessage}
+          </p>
+        )}
         {/* UX Group Filter Bar */}
         <div
           role="group"
@@ -325,16 +380,14 @@ export const MapScreen: React.FC<SharedScreenProps> = ({
           heightClass="h-80"
         />
 
-        {/* UX Group Station Status Line */}
-        <section className="bg-white/95 border border-light-outline-variant/70 rounded-2xl px-4 py-2.5 flex items-center gap-2.5">
-          <Icon name="info" className="text-[18px] text-light-primary shrink-0" />
-          <p className="text-[14px] text-light-on-surface-variant leading-snug">
-            <span className="font-medium text-light-on-surface tabular-nums">
-              {station.name} (AQI {station.aqi}):
-            </span>{' '}
-            {MAP_GROUP_ADVICE[airMode][uxGroup]}
-          </p>
-        </section>
+        {/* Per-station AI Insight Card (updates when clicking any map pin) */}
+        <AiInsightCard
+          station={station}
+          insight={insight}
+          isLoading={insightLoading}
+          error={insightError}
+          onRetry={onRetryInsight}
+        />
 
         {/* Cleanest 3 / Dirtiest 3 Stations */}
         <section className="flex flex-col gap-2">
@@ -420,6 +473,10 @@ export const AdviceScreen: React.FC<SharedScreenProps> = ({
   uxGroup,
   onChangeAirMode,
   onChangeUxGroup,
+  insight,
+  insightLoading,
+  insightError,
+  onRetryInsight,
 }) => {
   const activeGroupLabel = UX_GROUPS.find((g) => g.id === uxGroup)?.label ?? 'Энгийн';
   const displayAqi =
@@ -481,6 +538,15 @@ export const AdviceScreen: React.FC<SharedScreenProps> = ({
       </header>
 
       <main className="flex-1 px-4 py-3 flex flex-col gap-4 max-w-3xl mx-auto w-full">
+        {/* Per-station AI Insight Card */}
+        <AiInsightCard
+          station={station}
+          insight={insight}
+          isLoading={insightLoading}
+          error={insightError}
+          onRetry={onRetryInsight}
+        />
+
         {/* Numbered 3 Advice Cards */}
         <section className="flex flex-col gap-2">
           {content.items.map((item) => (

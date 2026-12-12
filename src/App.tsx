@@ -19,6 +19,7 @@ import {
   AirMode,
   CLEANEST_STATIONS,
   DesktopView,
+  InsightResponse,
   MobileTab,
   PRODUCT_HIGHLIGHTS,
   ProductItem,
@@ -26,6 +27,7 @@ import {
   STATIONS,
   StationData,
   UxGroupId,
+  findNearestStation,
 } from './data/airQualityData';
 
 const MOBILE_TABS: { id: MobileTab; label: string; icon: string }[] = [
@@ -47,7 +49,14 @@ export default function App() {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [history, setHistory] = useState<ReadingPoint[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [hasAirLoaded, setHasAirLoaded] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [insight, setInsight] = useState<InsightResponse | null>(null);
+  const [insightLoading, setInsightLoading] = useState<boolean>(false);
+  const [insightError, setInsightError] = useState<string | null>(null);
+  const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
   const [airMode, setAirMode] = useState<AirMode>(STATIONS[0].mode);
   const [uxGroup, setUxGroup] = useState<UxGroupId>('general');
@@ -115,6 +124,39 @@ export default function App() {
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);
+      setHasAirLoaded(true);
+    }
+  }, []);
+
+  const fetchInsight = useCallback(async (stationUidOrId: string, signal?: AbortSignal) => {
+    setInsightLoading(true);
+    setInsightError(null);
+    try {
+      const response = await fetch(
+        `/api/insight?station=${encodeURIComponent(stationUidOrId)}`,
+        { signal }
+      );
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const errMsg =
+          typeof payload?.error === 'string' && payload.error.trim()
+            ? payload.error.trim()
+            : 'AI зөвлөгөө ачаалахад алдаа гарлаа.';
+        throw new Error(errMsg);
+      }
+      setInsight(payload as InsightResponse);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      setInsight(null);
+      setInsightError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'AI зөвлөгөө ачаалахад алдаа гарлаа.'
+      );
+    } finally {
+      setInsightLoading(false);
     }
   }, []);
 
@@ -123,6 +165,14 @@ export default function App() {
     fetchAirData(controller.signal);
     return () => controller.abort();
   }, [fetchAirData]);
+
+  useEffect(() => {
+    if (!hasAirLoaded) return;
+    const stationKey = String(selectedStation.uid ?? selectedStation.id);
+    const controller = new AbortController();
+    fetchInsight(stationKey, controller.signal);
+    return () => controller.abort();
+  }, [hasAirLoaded, selectedStation.id, selectedStation.uid, fetchInsight]);
 
   const handleSelectStation = (station: StationData) => {
     setSelectedStation(station);
@@ -145,6 +195,52 @@ export default function App() {
 
   const handleRefresh = () => {
     fetchAirData();
+  };
+
+  const handleRetryInsight = () => {
+    const stationKey = String(selectedStation.uid ?? selectedStation.id);
+    fetchInsight(stationKey);
+  };
+
+  const handleLocateMe = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setLocationMessage('Таны хөтөч байршил тодорхойлохыг дэмжихгүй байна.');
+      return;
+    }
+
+    setIsLocating(true);
+    setLocationMessage(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        // Ephemeral distance calculation only; coordinates are never persisted
+        const nearest = findNearestStation(
+          position.coords.latitude,
+          position.coords.longitude,
+          stations
+        );
+        setIsLocating(false);
+        if (nearest) {
+          handleSelectStation(nearest);
+          setLocationMessage(`Ойрын станц: ${nearest.name}`);
+        } else {
+          setLocationMessage('Ойролцоох станц олдсонгүй.');
+        }
+      },
+      (geoError) => {
+        setIsLocating(false);
+        if (geoError.code === geoError.PERMISSION_DENIED) {
+          setLocationMessage('Байршлын зөвшөөрөл олгогдоогүй байна.');
+        } else {
+          setLocationMessage('Байршил тодорхойлж чадсангүй.');
+        }
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 60000,
+      }
+    );
   };
 
   const mobileShellBg =
@@ -181,6 +277,13 @@ export default function App() {
           onOpenProduct={setActiveProduct}
           onOpenStationPicker={() => setIsStationPickerOpen(true)}
           onRefresh={handleRefresh}
+          insight={insight}
+          insightLoading={insightLoading}
+          insightError={insightError}
+          onRetryInsight={handleRetryInsight}
+          isLocating={isLocating}
+          locationMessage={locationMessage}
+          onLocateMe={handleLocateMe}
         />
       </div>
 
@@ -221,6 +324,13 @@ export default function App() {
               onOpenProduct={setActiveProduct}
               onOpenStationPicker={() => setIsStationPickerOpen(true)}
               onRefresh={handleRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={handleRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={handleLocateMe}
             />
           )}
           {mobileTab === 'map' && (
@@ -241,6 +351,13 @@ export default function App() {
               onChangeUxGroup={setUxGroup}
               onOpenProduct={setActiveProduct}
               onRefresh={handleRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={handleRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={handleLocateMe}
             />
           )}
           {mobileTab === 'advice' && (
@@ -261,6 +378,13 @@ export default function App() {
               onChangeUxGroup={setUxGroup}
               onOpenProduct={setActiveProduct}
               onRefresh={handleRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={handleRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={handleLocateMe}
             />
           )}
           {mobileTab === 'products' && (
@@ -281,6 +405,13 @@ export default function App() {
               onChangeUxGroup={setUxGroup}
               onOpenProduct={setActiveProduct}
               onRefresh={handleRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={handleRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={handleLocateMe}
             />
           )}
         </div>
@@ -329,6 +460,8 @@ export default function App() {
         stations={stations}
         selectedStationId={selectedStation.id}
         onSelectStation={handleSelectStation}
+        onLocateMe={handleLocateMe}
+        isLocating={isLocating}
         onClose={() => setIsStationPickerOpen(false)}
       />
     </>

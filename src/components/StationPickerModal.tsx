@@ -7,6 +7,8 @@ interface StationPickerModalProps {
   stations: StationData[];
   selectedStationId: string;
   onSelectStation: (station: StationData) => void;
+  onLocateMe: () => void;
+  isLocating: boolean;
   onClose: () => void;
 }
 
@@ -15,6 +17,8 @@ export const StationPickerModal: React.FC<StationPickerModalProps> = ({
   stations,
   selectedStationId,
   onSelectStation,
+  onLocateMe,
+  isLocating,
   onClose,
 }) => {
   useEffect(() => {
@@ -53,6 +57,22 @@ export const StationPickerModal: React.FC<StationPickerModalProps> = ({
             <Icon name="close" className="text-[20px]" />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onLocateMe();
+            onClose();
+          }}
+          disabled={isLocating}
+          className="w-full px-4 py-2.5 rounded-xl bg-light-surface-container-low hover:bg-light-primary-container text-light-primary text-[13px] font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap disabled:opacity-60"
+        >
+          <Icon
+            name={isLocating ? 'sync' : 'my_location'}
+            className={`text-[18px] ${isLocating ? 'animate-spin' : ''}`}
+          />
+          <span>Миний байршил (хамгийн ойр станц)</span>
+        </button>
 
         <div className="flex flex-col gap-2 overflow-y-auto pr-0.5">
           {stations.map((station) => {

@@ -43,6 +43,49 @@ export interface AirApiResponse {
   source?: string;
 }
 
+export interface InsightResponse {
+  key: string;
+  text: string;
+  level: string;
+  station: string;
+  stationName: string;
+  aqi: number;
+  avgAqi: number;
+  mask: string;
+  warnGroup: string;
+  cached: boolean;
+  createdAt: string;
+}
+
+export function findNearestStation(
+  lat: number,
+  lng: number,
+  stations: StationData[]
+): StationData | null {
+  if (!stations.length) return null;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  let bestStation: StationData | null = null;
+  let minDist = Infinity;
+
+  for (const s of stations) {
+    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
+    const dLat = toRad(s.lat - lat);
+    const dLng = toRad(s.lng - lng);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat)) *
+        Math.cos(toRad(s.lat)) *
+        Math.sin(dLng / 2) *
+        Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    if (c < minDist) {
+      minDist = c;
+      bestStation = s;
+    }
+  }
+  return bestStation;
+}
+
 export function formatTimeHHMM(isoString?: string | null): string {
   if (!isoString) return '14:20';
   const date = new Date(isoString);

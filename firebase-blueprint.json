@@ -54,19 +54,26 @@
     },
     "AirInsight": {
       "title": "AirInsight",
-      "description": "Immutable AI-generated air quality explanation created once per snapshot",
+      "description": "Immutable AI-generated per-station air quality insight created once per hour and AQI level",
       "type": "object",
       "properties": {
         "text": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 500,
-          "description": "Concise AI air quality explanation text"
+          "maxLength": 1200,
+          "description": "Concise 3-sentence Mongolian AI air quality advice"
         },
         "level": {
           "type": "string",
-          "maxLength": 32,
-          "description": "City-wide AQI level label associated with the insight"
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Computed station AQI level label associated with the insight"
+        },
+        "station": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Station identifier or name associated with the insight"
         },
         "createdAt": {
           "type": "string",
@@ -74,7 +81,7 @@
           "description": "Firestore server timestamp when the insight was generated"
         }
       },
-      "required": ["text", "level", "createdAt"]
+      "required": ["text", "level", "station", "createdAt"]
     },
     "Ad": {
       "title": "Ad",

@@ -8,6 +8,7 @@ import handler, {
   readFreshCache,
   summarizeStations,
 } from './api/air.js';
+import insightHandler from './api/insight.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,6 +87,10 @@ async function startServer() {
       history,
       source: 'preview-fallback',
     });
+  });
+
+  app.get('/api/insight', async (req, res) => {
+    await insightHandler(req, res);
   });
 
   if (process.env.NODE_ENV === 'production') {

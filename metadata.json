@@ -1,6 +1,6 @@
 {
   "name": "Агаар УБ",
   "description": "Улаанбаатарын агаарын чанар, станцуудын газрын зураг, эрүүл мэндийн зөвлөгөө болон хамгаалах бүтээгдэхүүний хяналтын систем.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

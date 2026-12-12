@@ -3,6 +3,7 @@ import {
   ADVICE_CONTENT,
   AirMode,
   DesktopView,
+  InsightResponse,
   PRODUCT_HIGHLIGHTS,
   PRODUCTS,
   ProductItem,
@@ -14,6 +15,7 @@ import {
   formatTimeHHMM,
   getAqiVisualTokens,
 } from '../data/airQualityData';
+import { AiInsightCard } from './AiInsightCard';
 import { AqiHistoryChart } from './AqiHistoryChart';
 import { AqiScaleBar } from './AqiScaleBar';
 import { Icon } from './Icon';
@@ -42,6 +44,13 @@ interface DesktopDashboardProps {
   onOpenProduct: (product: ProductItem) => void;
   onOpenStationPicker: () => void;
   onRefresh: () => void;
+  insight: InsightResponse | null;
+  insightLoading: boolean;
+  insightError: string | null;
+  onRetryInsight: () => void;
+  isLocating: boolean;
+  locationMessage: string | null;
+  onLocateMe: () => void;
 }
 
 export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
@@ -65,6 +74,13 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
   onOpenProduct,
   onOpenStationPicker,
   onRefresh,
+  insight,
+  insightLoading,
+  insightError,
+  onRetryInsight,
+  isLocating,
+  locationMessage,
+  onLocateMe,
 }) => {
   const aqiTokens = getAqiVisualTokens(station.aqi);
   const adviceData = ADVICE_CONTENT[airMode][uxGroup];
@@ -143,7 +159,7 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
 
         {/* Station List */}
         <div className="flex flex-col gap-2.5 flex-1 min-h-0">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-[12px] font-medium text-light-on-surface-variant tracking-wide">
               Станцын жагсаалт
             </h2>
@@ -151,6 +167,23 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
               {stations.length} станц
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onLocateMe}
+            disabled={isLocating}
+            className="w-full px-3 py-2 rounded-xl text-[12px] font-medium bg-light-surface-container-low hover:bg-light-primary-container text-light-primary flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-60"
+          >
+            <Icon
+              name={isLocating ? 'sync' : 'my_location'}
+              className={`text-[16px] shrink-0 ${isLocating ? 'animate-spin' : ''}`}
+            />
+            <span>{isLocating ? 'Байршил хайж байна...' : 'Миний байршил'}</span>
+          </button>
+
+          {locationMessage && (
+            <p className="text-[11px] text-light-on-surface-variant px-1">{locationMessage}</p>
+          )}
 
           <div className="flex flex-col gap-2 overflow-y-auto pr-0.5">
             {stations.map((item) => {
@@ -339,6 +372,15 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
             </article>
           </section>
 
+          {/* Per-station AI Insight Card */}
+          <AiInsightCard
+            station={station}
+            insight={insight}
+            isLoading={insightLoading}
+            error={insightError}
+            onRetry={onRetryInsight}
+          />
+
           {/* Large, Scannable Advice Section */}
           <section className="bg-white/95 border border-light-outline-variant/70 rounded-2xl p-6 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -449,6 +491,13 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
               onOpenProduct={onOpenProduct}
               onOpenStationPicker={onOpenStationPicker}
               onRefresh={onRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={onRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={onLocateMe}
             />
           )}
           {desktopView === 'map' && (
@@ -469,6 +518,13 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
               onChangeUxGroup={onChangeUxGroup}
               onOpenProduct={onOpenProduct}
               onRefresh={onRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={onRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={onLocateMe}
             />
           )}
           {desktopView === 'advice' && (
@@ -489,6 +545,13 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
               onChangeUxGroup={onChangeUxGroup}
               onOpenProduct={onOpenProduct}
               onRefresh={onRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={onRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={onLocateMe}
             />
           )}
           {desktopView === 'products' && (
@@ -509,6 +572,13 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
               onChangeUxGroup={onChangeUxGroup}
               onOpenProduct={onOpenProduct}
               onRefresh={onRefresh}
+              insight={insight}
+              insightLoading={insightLoading}
+              insightError={insightError}
+              onRetryInsight={onRetryInsight}
+              isLocating={isLocating}
+              locationMessage={locationMessage}
+              onLocateMe={onLocateMe}
             />
           )}
         </div>

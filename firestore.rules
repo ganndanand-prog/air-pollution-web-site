@@ -11,6 +11,13 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidInsightId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-А-Яа-яӨөҮүЁё]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -68,14 +75,17 @@ service cloud.firestore {
     }
 
     function isValidAirInsight(data) {
-      return data.keys().hasAll(['text', 'level', 'createdAt'])
-        && data.keys().hasOnly(['text', 'level', 'createdAt'])
+      return data.keys().hasAll(['text', 'level', 'station', 'createdAt'])
+        && data.keys().hasOnly(['text', 'level', 'station', 'createdAt'])
         && data.text is string
         && data.text.size() >= 1
-        && data.text.size() <= 500
+        && data.text.size() <= 1200
         && data.level is string
         && data.level.size() >= 1
-        && data.level.size() <= 32
+        && data.level.size() <= 40
+        && data.station is string
+        && data.station.size() >= 1
+        && data.station.size() <= 120
         && data.createdAt is timestamp
         && data.createdAt == request.time;
     }
@@ -128,9 +138,9 @@ service cloud.firestore {
 
     // AI air quality insights (insights/{id}), create-once and immutable
     match /insights/{insightId} {
-      allow get: if isValidId(insightId);
+      allow get: if isValidInsightId(insightId);
       allow list: if request.query.limit <= 100;
-      allow create: if isValidId(insightId) && isValidAirInsight(incoming());
+      allow create: if isValidInsightId(insightId) && isValidAirInsight(incoming());
       allow update, delete: if false;
     }
 
