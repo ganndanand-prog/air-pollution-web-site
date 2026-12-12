@@ -62,7 +62,16 @@ export default function App() {
     try {
       const response = await fetch('/api/air', { signal });
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        let serverError = '';
+        try {
+          const errPayload = await response.json();
+          if (typeof errPayload?.error === 'string' && errPayload.error.trim()) {
+            serverError = errPayload.error.trim();
+          }
+        } catch {
+          // Ignore non-JSON error body
+        }
+        throw new Error(serverError || `HTTP ${response.status}`);
       }
       const data: AirApiResponse = await response.json();
 
@@ -99,7 +108,11 @@ export default function App() {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
-      setErrorMessage('Агаарын чанарын серверийн мэдээллийг шинэчлэхэд алдаа гарлаа.');
+      const msg =
+        err instanceof Error && err.message && !err.message.startsWith('HTTP ')
+          ? err.message
+          : 'Агаарын чанарын серверийн мэдээллийг шинэчлэхэд алдаа гарлаа.';
+      setErrorMessage(msg);
     } finally {
       setIsLoading(false);
     }

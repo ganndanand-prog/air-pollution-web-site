@@ -16,8 +16,25 @@ import { db } from './_firebase.js';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
+const WAQI_V2_BOUNDS_URL = 'https://api.waqi.info/v2/map/bounds/';
 const WAQI_BOUNDS_URL = 'https://api.waqi.info/map/bounds/';
 const UB_LATLNG = '47.80,106.70,48.00,107.10';
+
+export function getWaqiToken() {
+  const raw = process.env.WAQI_TOKEN || '';
+  return raw
+    .trim()
+    .replace(/^WAQI_TOKEN\s*=\s*/i, '')
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+}
+
+function redactToken(text, token) {
+  const str = String(text ?? '');
+  if (!token) return str;
+  const encoded = encodeURIComponent(token);
+  return str.split(token).join('[REDACTED]').split(encoded).join('[REDACTED]');
+}
 
 export function getAqiMeta(aqi) {
   if (aqi <= 50) {
@@ -192,8 +209,7 @@ export async function fetchRecentHistory() {
   });
 }
 
-export async function fetchFromWaqi(token) {
-  const url = `${WAQI_BOUNDS_URL}?latlng=${UB_LATLNG}&token=${encodeURIComponent(token)}`;
+async function requestWaqiBounds(url, token) {
   const response = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
@@ -205,14 +221,57 @@ export async function fetchFromWaqi(token) {
   }
 
   const payload = await response.json();
-  if (payload.status !== 'ok' || !Array.isArray(payload.data)) {
-    throw new Error('WAQI returned invalid status');
+  if (payload?.status !== 'ok' || !Array.isArray(payload.data)) {
+    const rawDetail =
+      typeof payload?.data === 'string'
+        ? payload.data
+        : JSON.stringify(payload?.data ?? null);
+    const detail = redactToken(rawDetail, token);
+    const err = new Error(
+      `WAQI returned invalid status (${String(payload?.status ?? 'unknown')}): ${detail}`
+    );
+    err.isInvalidKey = /invalid\s*key/i.test(detail);
+    throw err;
   }
 
   return normalizeWaqiStations(payload.data);
 }
 
-export async function readFreshCache() {
+export async function fetchFromWaqi(token) {
+  const cleanToken = String(token || '')
+    .trim()
+    .replace(/^WAQI_TOKEN\s*=\s*/i, '')
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+
+  const encodedToken = encodeURIComponent(cleanToken);
+  const urls = [
+    `${WAQI_V2_BOUNDS_URL}?latlng=${UB_LATLNG}&networks=all&token=${encodedToken}`,
+    `${WAQI_BOUNDS_URL}?latlng=${UB_LATLNG}&token=${encodedToken}`,
+  ];
+
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      const stations = await requestWaqiBounds(url, cleanToken);
+      if (stations.length > 0) {
+        return stations;
+      }
+    } catch (err) {
+      lastError = err;
+      if (err?.isInvalidKey) {
+        throw err;
+      }
+    }
+  }
+
+  if (lastError) {
+    throw lastError;
+  }
+  return [];
+}
+
+async function readCacheEntry(maxAgeMs) {
   const cacheRef = doc(db, 'cache', 'latest');
   const cacheSnap = await getDoc(cacheRef);
   if (!cacheSnap.exists()) {
@@ -221,7 +280,10 @@ export async function readFreshCache() {
 
   const cached = cacheSnap.data();
   const { ms: updatedAtMs, iso: updatedAtIso } = toTimestampInfo(cached?.updatedAt);
-  if (!updatedAtMs || Date.now() - updatedAtMs >= CACHE_TTL_MS) {
+  if (!updatedAtMs) {
+    return null;
+  }
+  if (Number.isFinite(maxAgeMs) && Date.now() - updatedAtMs >= maxAgeMs) {
     return null;
   }
 
@@ -241,8 +303,12 @@ export async function readFreshCache() {
     dirtiest3: computed.dirtiest3,
     updatedAt: updatedAtIso,
     history,
-    source: 'cache',
+    source: Number.isFinite(maxAgeMs) ? 'cache' : 'stale-cache',
   };
+}
+
+export async function readFreshCache() {
+  return readCacheEntry(CACHE_TTL_MS);
 }
 
 export default async function handler(req, res) {
@@ -250,6 +316,8 @@ export default async function handler(req, res) {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
+
+  const waqiToken = getWaqiToken();
 
   try {
     // 1. Read Firestore cache/latest; if updatedAt < 10 min ago, return it without calling WAQI
@@ -261,7 +329,6 @@ export default async function handler(req, res) {
     }
 
     // 2. Otherwise fetch from WAQI
-    const waqiToken = process.env.WAQI_TOKEN;
     if (!waqiToken) {
       res.status(500).json({ error: 'WAQI_TOKEN тохируулагдаагүй байна.' });
       return;
@@ -301,10 +368,18 @@ export default async function handler(req, res) {
         res.status(200).json(freshAfterRace);
         return;
       }
-      throw writeErr;
+      console.warn(
+        'api/air cache write warning:',
+        writeErr instanceof Error ? writeErr.message : 'Unknown error'
+      );
     }
 
-    const history = await fetchRecentHistory();
+    let history = [];
+    try {
+      history = await fetchRecentHistory();
+    } catch {
+      history = [];
+    }
     const updatedAt = new Date().toISOString();
 
     // 5. Return JSON
@@ -320,7 +395,28 @@ export default async function handler(req, res) {
       source: 'waqi',
     });
   } catch (err) {
-    console.error('api/air error:', err instanceof Error ? err.message : 'Unknown error');
-    res.status(500).json({ error: 'Агаарын чанарын мэдээлэл татахад алдаа гарлаа.' });
+    const rawMsg = err instanceof Error ? err.message : 'Unknown error';
+    const safeMsg = redactToken(rawMsg, waqiToken);
+    console.error('api/air error:', safeMsg);
+
+    if (err?.isInvalidKey) {
+      res.status(502).json({
+        error: 'WAQI_TOKEN хүчингүй эсвэл идэвхжээгүй байна. Токеноо шалгана уу.',
+      });
+      return;
+    }
+
+    try {
+      const staleCache = await readCacheEntry(Infinity);
+      if (staleCache) {
+        res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
+        res.status(200).json(staleCache);
+        return;
+      }
+    } catch {
+      // Ignore fallback cache read failure
+    }
+
+    res.status(502).json({ error: 'Агаарын чанарын мэдээлэл татахад алдаа гарлаа.' });
   }
 }

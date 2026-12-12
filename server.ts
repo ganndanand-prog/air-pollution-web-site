@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import handler, {
   getAqiMeta,
+  getWaqiToken,
   readFreshCache,
   summarizeStations,
 } from './api/air.js';
@@ -58,7 +59,7 @@ async function startServer() {
   app.use(express.json());
 
   app.get('/api/air', async (req, res) => {
-    if (process.env.WAQI_TOKEN) {
+    if (getWaqiToken()) {
       await handler(req, res);
       return;
     }
