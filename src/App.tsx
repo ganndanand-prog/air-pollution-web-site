@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { AdminPage } from './components/AdminPage';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { Icon } from './components/Icon';
 import {
@@ -64,6 +65,17 @@ export default function App() {
   const [desktopView, setDesktopView] = useState<DesktopView>('dashboard');
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
   const [isStationPickerOpen, setIsStationPickerOpen] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.location.hash.startsWith('#/admin') : false
+  );
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      setIsAdminRoute(window.location.hash.startsWith('#/admin'));
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   const fetchAirData = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
@@ -161,18 +173,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (isAdminRoute) return;
     const controller = new AbortController();
     fetchAirData(controller.signal);
     return () => controller.abort();
-  }, [fetchAirData]);
+  }, [fetchAirData, isAdminRoute]);
 
   useEffect(() => {
-    if (!hasAirLoaded) return;
+    if (isAdminRoute || !hasAirLoaded) return;
     const stationKey = String(selectedStation.uid ?? selectedStation.id);
     const controller = new AbortController();
     fetchInsight(stationKey, controller.signal);
     return () => controller.abort();
-  }, [hasAirLoaded, selectedStation.id, selectedStation.uid, fetchInsight]);
+  }, [isAdminRoute, hasAirLoaded, selectedStation.id, selectedStation.uid, fetchInsight]);
 
   const handleSelectStation = (station: StationData) => {
     setSelectedStation(station);
@@ -251,6 +264,10 @@ export default function App() {
       : 'from-sky-top via-sky-mid to-sky-bottom';
 
   const highlightedProductIds = PRODUCT_HIGHLIGHTS[airMode][uxGroup];
+
+  if (isAdminRoute) {
+    return <AdminPage />;
+  }
 
   return (
     <>

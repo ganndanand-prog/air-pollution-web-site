@@ -88,6 +88,12 @@
       "description": "Sponsored air-protection product or partner advertisement managed by admins with public view/click counters",
       "type": "object",
       "properties": {
+        "partner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Partner or advertiser name"
+        },
         "title": {
           "type": "string",
           "minLength": 1,
@@ -104,10 +110,15 @@
           "maxLength": 500,
           "description": "Advertisement image URL"
         },
-        "linkUrl": {
+        "link": {
           "type": "string",
           "maxLength": 500,
           "description": "Destination URL when clicked"
+        },
+        "linkUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Legacy destination URL when clicked"
         },
         "ctaText": {
           "type": "string",
@@ -117,7 +128,11 @@
         "sponsor": {
           "type": "string",
           "maxLength": 100,
-          "description": "Sponsor or advertiser name"
+          "description": "Legacy sponsor name"
+        },
+        "levels": {
+          "type": "array",
+          "description": "Target AQI levels where this ad is displayed"
         },
         "active": {
           "type": "boolean",
@@ -142,7 +157,7 @@
           "description": "Last admin update server timestamp"
         }
       },
-      "required": ["title", "active", "views", "clicks"]
+      "required": ["partner", "title", "active", "views", "clicks"]
     }
   },
   "firestore": {

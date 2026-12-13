@@ -30,10 +30,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Admin = verified project owner or configured admin UID (replace 'ЭНД_UID' with UID from Firebase Auth -> Users)
+    // Admin = verified project owner or configured admin UIDs
     function isAdmin() {
       return isSignedIn() && (
-        request.auth.uid in ['ЭНД_UID'] ||
+        request.auth.uid in ['1ZLmBiuzciSbfGiqPjCgCx0nSTH3'] ||
         (request.auth.token.email == 'ganndanand@gmail.com' && request.auth.token.email_verified == true)
       );
     }
@@ -93,17 +93,26 @@ service cloud.firestore {
     function isValidAd(data) {
       return data.keys().hasAll(['title', 'active', 'views', 'clicks'])
         && data.keys().hasOnly([
-          'title', 'description', 'imageUrl', 'linkUrl', 'ctaText', 'sponsor',
-          'active', 'views', 'clicks', 'createdAt', 'updatedAt'
+          'partner', 'title', 'description', 'imageUrl', 'link', 'linkUrl',
+          'ctaText', 'sponsor', 'levels', 'active', 'views', 'clicks',
+          'createdAt', 'updatedAt'
         ])
+        && (!('partner' in data) || (data.partner is string && data.partner.size() >= 1 && data.partner.size() <= 100))
         && data.title is string
         && data.title.size() >= 1
         && data.title.size() <= 120
         && (!('description' in data) || (data.description is string && data.description.size() <= 500))
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('link' in data) || (data.link is string && data.link.size() <= 500))
         && (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 500))
         && (!('ctaText' in data) || (data.ctaText is string && data.ctaText.size() <= 60))
         && (!('sponsor' in data) || (data.sponsor is string && data.sponsor.size() <= 100))
+        && (!('levels' in data) || (
+          data.levels is list
+          && data.levels.size() <= 6
+          && (data.levels.size() == 0 || data.levels[0] is string)
+          && data.levels.hasOnly(['Сайн', 'Дунд', 'Мэдрэмтгий', 'Муу', 'Маш муу', 'Аюултай'])
+        ))
         && data.active is bool
         && data.views is int
         && data.views >= 0
@@ -131,7 +140,7 @@ service cloud.firestore {
     // Historical city-average AQI readings (readings/{autoId}), append-only
     match /readings/{readingId} {
       allow get: if isValidId(readingId);
-      allow list: if request.query.limit <= 300;
+      allow list: if isAdmin() || request.query.limit <= 300;
       allow create: if isValidId(readingId) && isValidAirReading(incoming());
       allow update, delete: if false;
     }
@@ -139,7 +148,7 @@ service cloud.firestore {
     // AI air quality insights (insights/{id}), create-once and immutable
     match /insights/{insightId} {
       allow get: if isValidInsightId(insightId);
-      allow list: if request.query.limit <= 100;
+      allow list: if isAdmin() || request.query.limit <= 100;
       allow create: if isValidInsightId(insightId) && isValidAirInsight(incoming());
       allow update, delete: if false;
     }
@@ -151,20 +160,22 @@ service cloud.firestore {
       allow create: if isAdmin()
         && isValidId(adId)
         && isValidAd(incoming())
+        && incoming().keys().hasAll(['partner', 'title', 'imageUrl', 'link', 'levels', 'active', 'views', 'clicks', 'createdAt', 'updatedAt'])
         && incoming().views == 0
         && incoming().clicks == 0
-        && (!('createdAt' in incoming()) || incoming().createdAt == request.time)
-        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
       allow update: if isValidId(adId) && isValidAd(incoming()) && (
         // Admin edits ad fields without touching views/clicks counters or createdAt
         (isAdmin()
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'description', 'imageUrl', 'linkUrl', 'ctaText', 'sponsor', 'active', 'updatedAt'
+            'partner', 'title', 'description', 'imageUrl', 'link', 'linkUrl',
+            'ctaText', 'sponsor', 'levels', 'active', 'updatedAt'
           ])
           && !incoming().diff(existing()).affectedKeys().hasAny(['views', 'clicks', 'createdAt'])
           && incoming().views == existing().views
           && incoming().clicks == existing().clicks
-          && (!('updatedAt' in incoming().diff(existing()).affectedKeys()) || incoming().updatedAt == request.time))
+          && incoming().updatedAt == request.time)
         // Public viewer: increment views by exactly +1
         || (incoming().diff(existing()).affectedKeys().hasOnly(['views'])
           && incoming().views == existing().views + 1)
