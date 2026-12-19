@@ -18,6 +18,7 @@ import { AiInsightCard } from './AiInsightCard';
 import { AqiHistoryChart } from './AqiHistoryChart';
 import { AqiScaleBar } from './AqiScaleBar';
 import { Icon } from './Icon';
+import { InstallAppButton } from './InstallAppButton';
 import { ProductImage } from './ProductImage';
 import { UlaanbaatarMap } from './UlaanbaatarMap';
 
@@ -114,6 +115,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <InstallAppButton variant="mobile" />
           <button
             type="button"
             onClick={onLocateMe}

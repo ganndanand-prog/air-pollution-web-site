@@ -19,6 +19,7 @@ import { AiInsightCard } from './AiInsightCard';
 import { AqiHistoryChart } from './AqiHistoryChart';
 import { AqiScaleBar } from './AqiScaleBar';
 import { Icon } from './Icon';
+import { InstallAppButton } from './InstallAppButton';
 import { AdviceScreen, MapScreen, ProductsScreen, TodayScreen } from './MobileScreens';
 import { ProductImage } from './ProductImage';
 import { UlaanbaatarMap } from './UlaanbaatarMap';
@@ -132,6 +133,8 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
             </button>
           </div>
         </header>
+
+        <InstallAppButton variant="sidebar" />
 
         {/* Compact View Navigation */}
         <nav aria-label="Дэлгэцийн горим" className="grid grid-cols-2 gap-1.5">
