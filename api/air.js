@@ -13,6 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from './_firebase.js';
+import { applyWeatherToStations, fetchUlaanbaatarWeather } from './_weather.js';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -153,8 +154,12 @@ export function normalizeWaqiStations(rawList) {
       mapLeft,
       pm25: estimatedPm25,
       pm10: estimatedPm10,
-      temp: aqi > 150 ? -16 : aqi > 90 ? -9 : -4,
-      wind: aqi > 150 ? 1.2 : aqi > 90 ? 2.1 : 4.2,
+      temp: null,
+      wind: null,
+      feelsLike: null,
+      humidity: null,
+      weatherStation: null,
+      weatherTime: null,
       time: item.station?.time || null,
     };
 
@@ -311,6 +316,42 @@ export async function readFreshCache() {
   return readCacheEntry(CACHE_TTL_MS);
 }
 
+function isRefreshRequested(req) {
+  if (req?.query?.refresh !== undefined) {
+    const val = String(Array.isArray(req.query.refresh) ? req.query.refresh[0] : req.query.refresh)
+      .trim()
+      .toLowerCase();
+    return val === '1' || val === 'true';
+  }
+  if (req?.url) {
+    try {
+      const parsed = new URL(req.url, 'http://localhost');
+      const val = String(parsed.searchParams.get('refresh') || '')
+        .trim()
+        .toLowerCase();
+      return val === '1' || val === 'true';
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function attachWeatherMetadata(payload, weatherPayload) {
+  const enrichedStations = applyWeatherToStations(payload.stations, weatherPayload);
+  const summary = summarizeStations(enrichedStations);
+  return {
+    ...payload,
+    stations: enrichedStations,
+    cleanest3: summary.cleanest3,
+    dirtiest3: summary.dirtiest3,
+    weatherUpdatedAt: weatherPayload?.fetchedAt || null,
+    weatherObservationAt: weatherPayload?.observationAt || null,
+    weatherStation: weatherPayload?.primary?.name || null,
+    weatherSource: weatherPayload?.source || null,
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method && req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -318,13 +359,19 @@ export default async function handler(req, res) {
   }
 
   const waqiToken = getWaqiToken();
+  const forceRefresh = isRefreshRequested(req);
+  const weatherPromise = fetchUlaanbaatarWeather({ forceRefresh }).catch(() => null);
 
   try {
-    // 1. Read Firestore cache/latest; if updatedAt < 10 min ago, return it without calling WAQI
+    // 1. Read Firestore cache/latest; if updatedAt < 10 min ago, return it with fresh weather overlay
     const cachedResponse = await readFreshCache();
     if (cachedResponse) {
-      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
-      res.status(200).json(cachedResponse);
+      const weatherPayload = await weatherPromise;
+      res.setHeader(
+        'Cache-Control',
+        forceRefresh ? 'no-store' : 's-maxage=60, stale-while-revalidate=120'
+      );
+      res.status(200).json(attachWeatherMetadata(cachedResponse, weatherPayload));
       return;
     }
 
@@ -334,8 +381,11 @@ export default async function handler(req, res) {
       return;
     }
 
-    const rawStations = await fetchFromWaqi(waqiToken);
-    const stations = rawStations.slice(0, 100);
+    const [rawStations, weatherPayload] = await Promise.all([
+      fetchFromWaqi(waqiToken),
+      weatherPromise,
+    ]);
+    const stations = applyWeatherToStations(rawStations.slice(0, 100), weatherPayload);
     if (!stations.length) {
       res.status(502).json({ error: 'WAQI-аас хүчинтэй станцын өгөгдөл олдсонгүй.' });
       return;
@@ -364,8 +414,11 @@ export default async function handler(req, res) {
     } catch (writeErr) {
       const freshAfterRace = await readFreshCache();
       if (freshAfterRace) {
-        res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
-        res.status(200).json(freshAfterRace);
+        res.setHeader(
+          'Cache-Control',
+          forceRefresh ? 'no-store' : 's-maxage=60, stale-while-revalidate=120'
+        );
+        res.status(200).json(attachWeatherMetadata(freshAfterRace, weatherPayload));
         return;
       }
       console.warn(
@@ -383,7 +436,10 @@ export default async function handler(req, res) {
     const updatedAt = new Date().toISOString();
 
     // 5. Return JSON
-    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+    res.setHeader(
+      'Cache-Control',
+      forceRefresh ? 'no-store' : 's-maxage=60, stale-while-revalidate=120'
+    );
     res.status(200).json({
       stations,
       avgAqi,
@@ -393,6 +449,10 @@ export default async function handler(req, res) {
       updatedAt,
       history,
       source: 'waqi',
+      weatherUpdatedAt: weatherPayload?.fetchedAt || null,
+      weatherObservationAt: weatherPayload?.observationAt || null,
+      weatherStation: weatherPayload?.primary?.name || null,
+      weatherSource: weatherPayload?.source || null,
     });
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : 'Unknown error';
@@ -407,10 +467,16 @@ export default async function handler(req, res) {
     }
 
     try {
-      const staleCache = await readCacheEntry(Infinity);
+      const [staleCache, weatherPayload] = await Promise.all([
+        readCacheEntry(Infinity),
+        weatherPromise,
+      ]);
       if (staleCache) {
-        res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
-        res.status(200).json(staleCache);
+        res.setHeader(
+          'Cache-Control',
+          forceRefresh ? 'no-store' : 's-maxage=30, stale-while-revalidate=60'
+        );
+        res.status(200).json(attachWeatherMetadata(staleCache, weatherPayload));
         return;
       }
     } catch {

@@ -65,72 +65,73 @@ export const AqiHistoryChart: React.FC<AqiHistoryChartProps> = ({
   isLoading = false,
   className = '',
 }) => {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   const points = useMemo(() => bucketLast24Hours(history), [history]);
   const maxVal = Math.max(100, ...points.map((p) => p.avgAqi));
-  const activePoint = hoveredIdx !== null ? points[hoveredIdx] : points[points.length - 1];
-  const avgTokens = getAqiVisualTokens(activePoint ? activePoint.avgAqi : avgAqi);
+  const activePoint = selectedIdx !== null ? points[selectedIdx] : points[points.length - 1];
+  const activeAqi = activePoint ? activePoint.avgAqi : avgAqi;
+  const activeLevel = activePoint ? activePoint.level : cityLevel;
+  const avgTokens = getAqiVisualTokens(activeAqi);
 
   return (
     <section
-      aria-label="Сүүлийн 24 цагийн дундаж AQI түүх"
-      className={`bg-white/95 border border-light-outline-variant/70 rounded-2xl p-4 flex flex-col gap-2.5 ${className}`}
+      aria-label="Сүүлийн 24 цагийн агаарын бохирдлын түүх"
+      className={`bg-white/95 border border-light-outline-variant/70 rounded-2xl p-4 flex flex-col gap-3 ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col min-w-0">
           <h3 className="text-[14px] font-semibold text-light-on-surface truncate">
-            24 цагийн түүх
+            24 цагийн хандлага
           </h3>
-          <span className="text-[12px] text-light-on-surface-variant whitespace-nowrap">
-            Хотын дундаж
+          <span className="text-[12px] text-light-on-surface-variant">
+            Хотын дундаж{activePoint ? ` · ${formatTimeHHMM(activePoint.at)}` : ''}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {activePoint && (
-            <span className="text-[12px] text-light-on-surface-variant tabular-nums">
-              {formatTimeHHMM(activePoint.at)}
-            </span>
-          )}
+        <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`text-[12px] font-semibold tabular-nums px-2.5 py-0.5 rounded-full whitespace-nowrap ${avgTokens.bgClass} ${avgTokens.textClass}`}
+            className={`text-[12px] font-semibold tabular-nums px-2.5 py-1 rounded-lg whitespace-nowrap ${avgTokens.bgClass} ${avgTokens.textClass}`}
           >
-            AQI {activePoint ? activePoint.avgAqi : avgAqi} · {activePoint ? activePoint.level : cityLevel}
+            Бохирдол {activeAqi} · {activeLevel}
           </span>
         </div>
       </div>
 
       {isLoading && points.length === 0 ? (
-        <div className="h-14 w-full rounded-xl bg-light-surface-container-low animate-pulse" />
+        <div className="h-20 w-full rounded-xl bg-light-surface-container-low animate-pulse" />
       ) : points.length === 0 ? (
-        <div className="h-14 w-full rounded-xl bg-light-surface-container-low/70 flex items-center justify-center text-[12px] text-light-on-surface-variant">
+        <div className="h-20 w-full rounded-xl bg-light-surface-container-low/70 flex items-center justify-center px-4 text-center text-[13px] text-light-on-surface-variant">
           Түүхэн мэдээлэл хуримтлагдаж байна
         </div>
       ) : (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-end gap-1 h-14 pt-1">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-end gap-1 h-20 pt-1">
             {points.map((point, idx) => {
-              const heightPct = Math.max(12, Math.round((point.avgAqi / maxVal) * 100));
+              const heightPct = Math.max(14, Math.round((point.avgAqi / maxVal) * 100));
               const tokens = getAqiVisualTokens(point.avgAqi);
-              const isActive = hoveredIdx === idx || (hoveredIdx === null && idx === points.length - 1);
+              const isActive =
+                selectedIdx === idx || (selectedIdx === null && idx === points.length - 1);
 
               return (
                 <button
                   key={`${point.at}-${idx}`}
                   type="button"
-                  onMouseEnter={() => setHoveredIdx(idx)}
-                  onMouseLeave={() => setHoveredIdx(null)}
-                  onFocus={() => setHoveredIdx(idx)}
-                  onBlur={() => setHoveredIdx(null)}
-                  onClick={() => setHoveredIdx(hoveredIdx === idx ? null : idx)}
-                  aria-label={`${formatTimeHHMM(point.at)} дундаж AQI ${point.avgAqi} (${point.level})`}
-                  className="flex-1 max-w-[28px] h-full flex items-end group focus-visible:outline-none"
+                  onMouseEnter={() => setSelectedIdx(idx)}
+                  onMouseLeave={() => setSelectedIdx(null)}
+                  onFocus={() => setSelectedIdx(idx)}
+                  onBlur={() => setSelectedIdx(null)}
+                  onClick={() => setSelectedIdx(selectedIdx === idx ? null : idx)}
+                  aria-label={`${formatTimeHHMM(point.at)} дундаж бохирдол ${point.avgAqi} (${point.level})`}
+                  aria-pressed={isActive}
+                  className="flex-1 min-w-[8px] max-w-[32px] h-full flex items-end group rounded-t-[4px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-light-primary"
                 >
                   <span
                     style={{ height: `${heightPct}%` }}
-                    className={`w-full rounded-t-[4px] transition-all duration-150 ${tokens.bgClass} ${
-                      isActive ? 'opacity-100 ring-1 ring-light-on-surface/40' : 'opacity-75 group-hover:opacity-100'
+                    className={`w-full rounded-t-[4px] transition-opacity duration-150 ${tokens.bgClass} ${
+                      isActive
+                        ? 'opacity-100 ring-1 ring-light-on-surface/50'
+                        : 'opacity-70 group-hover:opacity-100'
                     }`}
                   />
                 </button>
@@ -138,9 +139,12 @@ export const AqiHistoryChart: React.FC<AqiHistoryChartProps> = ({
             })}
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-light-on-surface-variant tabular-nums pt-0.5 border-t border-light-outline-variant/50">
+          <div className="flex items-center justify-between text-[11px] text-light-on-surface-variant tabular-nums pt-1 border-t border-light-outline-variant/50">
             <span>{formatTimeHHMM(points[0]?.at)}</span>
-            <span>Одоо ({formatTimeHHMM(points[points.length - 1]?.at)})</span>
+            <span className="text-light-on-surface-variant/80">
+              {selectedIdx !== null ? 'Багана дээр дарж солих' : 'Багана өндөр = агаар муу'}
+            </span>
+            <span>{formatTimeHHMM(points[points.length - 1]?.at)}</span>
           </div>
         </div>
       )}

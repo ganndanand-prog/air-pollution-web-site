@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { User, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  User,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   Timestamp,
   addDoc,
@@ -120,7 +127,13 @@ function getAuthErrorMessage(err: unknown): string {
     case 'auth/too-many-requests':
       return 'Хэт олон удаа буруу оролдлого хийлээ. Түр хүлээгээд дахин оролдоно уу.';
     case 'auth/operation-not-allowed':
-      return 'Firebase Console дээр Email/Password нэвтрэлтийг идэвхжүүлээгүй байна.';
+      return 'Firebase Console дээр энэ нэвтрэх аргыг идэвхжүүлээгүй байна.';
+    case 'auth/popup-closed-by-user':
+      return 'Google-ээр нэвтрэх цонхыг хаалаа. Дахин оролдоно уу.';
+    case 'auth/popup-blocked':
+      return 'Хөтөч нэвтрэх цонхыг хаасан байна. Pop-up зөвшөөрөөд дахин оролдоно уу.';
+    case 'auth/unauthorized-domain':
+      return 'Энэ домэйн Firebase Authentication дээр зөвшөөрөгдөөгүй байна.';
     default:
       return err instanceof Error && err.message
         ? err.message
@@ -297,6 +310,20 @@ export const AdminPage: React.FC = () => {
     try {
       await signInWithEmailAndPassword(auth, trimmedEmail, password);
       setPassword('');
+    } catch (err) {
+      setAuthError(getAuthErrorMessage(err));
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setAuthSubmitting(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await signInWithPopup(auth, provider);
     } catch (err) {
       setAuthError(getAuthErrorMessage(err));
     } finally {
@@ -521,6 +548,27 @@ export const AdminPage: React.FC = () => {
             >
               Нүүр хуудас
             </a>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={authSubmitting}
+              className="w-full py-2.5 px-4 rounded-xl border border-light-outline-variant bg-white text-[14px] font-medium text-light-on-surface hover:bg-light-surface-container-low transition-colors flex items-center justify-center gap-2 disabled:opacity-60 whitespace-nowrap"
+            >
+              <Icon name="login" className="text-[18px] text-light-primary" />
+              <span>Google-ээр нэвтрэх</span>
+            </button>
+            <p className="text-[12px] text-light-on-surface-variant text-center leading-snug">
+              Зөвшөөрөгдсөн админ Google хаягаар (ж: ganndanand@gmail.com) шууд нэвтэрнэ.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 text-[12px] text-light-on-surface-variant">
+            <span className="h-px flex-1 bg-light-outline-variant" aria-hidden="true" />
+            <span>эсвэл имэйл, нууц үгээр</span>
+            <span className="h-px flex-1 bg-light-outline-variant" aria-hidden="true" />
           </div>
 
           <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4" noValidate>

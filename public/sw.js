@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agaar-ub-v1';
+const CACHE_NAME = 'agaar-ub-v2';
 const PRECACHE_URLS = ['/', '/manifest.webmanifest', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -72,7 +72,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.ok && response.type === 'basic') {
+        const contentType = response.headers.get('content-type') || '';
+        const isAssetHtmlFallback =
+          url.pathname.startsWith('/assets/') && contentType.includes('text/html');
+        if (response && response.ok && response.type === 'basic' && !isAssetHtmlFallback) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }

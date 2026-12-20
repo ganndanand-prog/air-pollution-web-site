@@ -1,7 +1,7 @@
 export type AirMode = 'clean' | 'smog';
 export type UxGroupId = 'general' | 'child' | 'elderly' | 'pregnant' | 'respiratory';
 export type ProductId = 'mask' | 'purifier' | 'humidifier';
-export type MobileTab = 'today' | 'map' | 'advice' | 'products';
+export type MobileTab = 'today' | 'map' | 'traffic' | 'advice' | 'products';
 export type DesktopView = 'dashboard' | MobileTab;
 
 export interface StationData {
@@ -13,8 +13,12 @@ export interface StationData {
   level: string;
   pm25: number;
   pm10: number;
-  temp: number;
-  wind: number;
+  temp: number | null;
+  wind: number | null;
+  feelsLike?: number | null;
+  humidity?: number | null;
+  weatherStation?: string | null;
+  weatherTime?: string | null;
   mode: AirMode;
   markerLeft: string;
   range: string;
@@ -41,6 +45,10 @@ export interface AirApiResponse {
   updatedAt: string;
   history: ReadingPoint[];
   source?: string;
+  weatherUpdatedAt?: string | null;
+  weatherObservationAt?: string | null;
+  weatherStation?: string | null;
+  weatherSource?: string | null;
 }
 
 export interface InsightResponse {
@@ -87,14 +95,27 @@ export function findNearestStation(
 }
 
 export function formatTimeHHMM(isoString?: string | null): string {
-  if (!isoString) return '14:20';
+  if (!isoString) return '--:--';
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return '14:20';
-  return date.toLocaleTimeString('mn-MN', {
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return date.toLocaleTimeString('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone: 'Asia/Ulaanbaatar',
   });
+}
+
+export function formatTemperature(temp?: number | null): string {
+  if (typeof temp !== 'number' || !Number.isFinite(temp)) return '--';
+  const rounded = Math.round(temp * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}°C` : `${rounded.toFixed(1)}°C`;
+}
+
+export function formatWind(wind?: number | null): string {
+  if (typeof wind !== 'number' || !Number.isFinite(wind)) return '--';
+  const rounded = Math.round(wind * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
 }
 
 export interface AdviceCardItem {
@@ -138,8 +159,8 @@ export const STATIONS: StationData[] = [
     level: 'Сайн',
     pm25: 10,
     pm10: 28,
-    temp: -4,
-    wind: 4.2,
+    temp: null,
+    wind: null,
     mode: 'clean',
     markerLeft: '8%',
     range: '0–50',
@@ -156,8 +177,8 @@ export const STATIONS: StationData[] = [
     level: 'Сайн',
     pm25: 7,
     pm10: 19,
-    temp: -3,
-    wind: 4.8,
+    temp: null,
+    wind: null,
     mode: 'clean',
     markerLeft: '5%',
     range: '0–50',
@@ -174,8 +195,8 @@ export const STATIONS: StationData[] = [
     level: 'Сайн',
     pm25: 8,
     pm10: 21,
-    temp: -3,
-    wind: 4.5,
+    temp: null,
+    wind: null,
     mode: 'clean',
     markerLeft: '6%',
     range: '0–50',
@@ -192,8 +213,8 @@ export const STATIONS: StationData[] = [
     level: 'Сайн',
     pm25: 9,
     pm10: 24,
-    temp: -4,
-    wind: 4.1,
+    temp: null,
+    wind: null,
     mode: 'clean',
     markerLeft: '7%',
     range: '0–50',
@@ -210,8 +231,8 @@ export const STATIONS: StationData[] = [
     level: 'Дунд',
     pm25: 24,
     pm10: 48,
-    temp: -6,
-    wind: 2.8,
+    temp: null,
+    wind: null,
     mode: 'clean',
     markerLeft: '25%',
     range: '51–100',
@@ -228,8 +249,8 @@ export const STATIONS: StationData[] = [
     level: 'Мэдрэмтгий',
     pm25: 44,
     pm10: 82,
-    temp: -9,
-    wind: 1.9,
+    temp: null,
+    wind: null,
     mode: 'smog',
     markerLeft: '42%',
     range: '101–150',
@@ -246,8 +267,8 @@ export const STATIONS: StationData[] = [
     level: 'Мэдрэмтгий',
     pm25: 56,
     pm10: 96,
-    temp: -11,
-    wind: 1.5,
+    temp: null,
+    wind: null,
     mode: 'smog',
     markerLeft: '46%',
     range: '101–150',
@@ -264,8 +285,8 @@ export const STATIONS: StationData[] = [
     level: 'Маш муу',
     pm25: 168,
     pm10: 215,
-    temp: -18,
-    wind: 1.1,
+    temp: null,
+    wind: null,
     mode: 'smog',
     markerLeft: '75%',
     range: '201–300',

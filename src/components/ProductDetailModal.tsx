@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ProductItem, AirMode } from '../data/airQualityData';
+import { AirMode, ProductItem } from '../data/airQualityData';
 import { Icon } from './Icon';
 import { ProductImage } from './ProductImage';
 
@@ -36,74 +36,72 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       aria-labelledby="product-modal-title"
     >
       <div
-        className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-light-outline-variant p-6 flex flex-col gap-5 shadow-lg"
+        className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-light-outline-variant px-5 pt-3 pb-6 sm:p-6 flex flex-col gap-5 shadow-lg pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
+        {/* Mobile sheet drag indicator */}
+        <div
+          className="sm:hidden w-10 h-1 rounded-full bg-light-outline-variant mx-auto"
+          aria-hidden="true"
+        />
+
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-4 min-w-0">
             <ProductImage
               src={product.image}
               fallbackSrc={product.fallbackImage}
               alt={product.name}
-              className="w-20 h-20 rounded-xl object-cover shrink-0 border border-light-outline-variant/70"
+              className="w-20 h-20 rounded-xl object-cover shrink-0 border border-light-outline-variant/60"
             />
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 id="product-modal-title" className="text-[18px] font-semibold text-light-on-surface">
-                  {product.name}
-                </h2>
-                {isRecommended && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-light-primary text-white text-[11px] font-medium whitespace-nowrap">
-                    Зөвлөмж
-                  </span>
-                )}
-              </div>
-              <span className="text-[16px] font-semibold text-light-primary tabular-nums">
+            <div className="flex flex-col gap-1 min-w-0">
+              <h2
+                id="product-modal-title"
+                className="text-[18px] font-semibold text-light-on-surface leading-tight"
+              >
+                {product.name}
+              </h2>
+              <p className="text-[13px] text-light-on-surface-variant">
+                {product.defaultTag}
+                {isRecommended ? ' · Энэ нөхцөлд зөвлөсөн' : ''}
+              </p>
+              <span className="text-[17px] font-semibold text-light-primary tabular-nums">
                 {product.price}
               </span>
-              <span className="text-[13px] text-light-on-surface-variant">{product.description}</span>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Хаах"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] -mt-1 -mr-1 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors shrink-0"
           >
             <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-light-outline-variant/60 pt-4 text-[14px]">
-          <div className="flex items-start gap-2.5">
-            <Icon name="filter_alt" className="text-[18px] text-light-primary shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-light-on-surface">Шүүлтийн үзүүлэлт</p>
-              <p className="text-light-on-surface-variant">{product.filtration}</p>
-            </div>
+        <dl className="flex flex-col gap-3.5 border-t border-light-outline-variant/60 pt-4 text-[14px]">
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-[12px] font-medium text-light-on-surface-variant">
+              Шүүлтийн үзүүлэлт
+            </dt>
+            <dd className="text-light-on-surface leading-snug">{product.filtration}</dd>
           </div>
-          <div className="flex items-start gap-2.5">
-            <Icon name="straighten" className="text-[18px] text-light-primary shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-light-on-surface">Хамрах хүрээ</p>
-              <p className="text-light-on-surface-variant">{product.coverage}</p>
-            </div>
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-[12px] font-medium text-light-on-surface-variant">Хамрах хүрээ</dt>
+            <dd className="text-light-on-surface leading-snug">{product.coverage}</dd>
           </div>
-          <div className="flex items-start gap-2.5">
-            <Icon name="verified_user" className="text-[18px] text-light-primary shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-light-on-surface">
-                {airMode === 'smog' ? 'Утаатай үеийн хэрэглээ' : 'Ашиглах зөвлөмж'}
-              </p>
-              <p className="text-light-on-surface-variant leading-relaxed">{product.usage}</p>
-            </div>
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-[12px] font-medium text-light-on-surface-variant">
+              {airMode === 'smog' ? 'Утаатай үеийн хэрэглээ' : 'Ашиглах зөвлөмж'}
+            </dt>
+            <dd className="text-light-on-surface leading-relaxed">{product.usage}</dd>
           </div>
-        </div>
+        </dl>
 
         <button
           type="button"
           onClick={onClose}
-          className="w-full h-11 rounded-xl bg-light-primary text-white text-[14px] font-medium hover:bg-light-primary/90 transition-colors"
+          className="w-full min-h-[48px] rounded-xl bg-light-primary text-white text-[14px] font-medium hover:bg-light-primary/90 transition-colors"
         >
           Ойлголоо
         </button>

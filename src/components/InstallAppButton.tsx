@@ -99,8 +99,8 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant = 'm
 
   const buttonClass =
     variant === 'sidebar'
-      ? 'w-full px-3 py-1.5 rounded-xl bg-light-primary text-white text-[12px] font-medium flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity whitespace-nowrap'
-      : 'h-9 px-2.5 rounded-full bg-light-primary text-white flex items-center justify-center gap-1 text-[12px] font-medium hover:opacity-95 transition-opacity whitespace-nowrap shrink-0';
+      ? 'w-full min-h-[40px] px-3 rounded-xl bg-light-primary text-white text-[13px] font-medium flex items-center justify-center gap-1.5 hover:bg-light-primary/90 transition-colors whitespace-nowrap'
+      : 'min-w-[44px] min-h-[44px] px-3 rounded-full bg-light-primary text-white flex items-center justify-center gap-1.5 text-[12px] font-medium hover:bg-light-primary/90 transition-colors whitespace-nowrap shrink-0';
 
   return (
     <>
