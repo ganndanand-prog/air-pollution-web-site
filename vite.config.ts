@@ -34,13 +34,35 @@ export default defineConfig(() => {
       },
     },
     build: {
+      chunkSizeWarningLimit: 600,
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
               {
+                name: 'firebase-firestore',
+                test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)/,
+                priority: 30,
+              },
+              {
+                name: 'firebase-auth',
+                test: /node_modules[\\/](@firebase[\\/]auth|firebase[\\/]auth)/,
+                priority: 30,
+              },
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'maps',
+                test: /node_modules[\\/]@vis\.gl[\\/]react-google-maps[\\/]/,
+                priority: 20,
+              },
+              {
                 name: 'vendor',
                 test: /node_modules/,
+                priority: 10,
               },
             ],
           },
