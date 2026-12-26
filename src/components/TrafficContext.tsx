@@ -26,7 +26,9 @@ import {
   persistSavedDestinations,
 } from '../data/trafficTypes';
 
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '';
+function sanitizeMapsKey(raw: string | undefined): string {
+  return (raw || '').trim().replace(/^["']+|["']+$/g, '').trim();
+}
 
 export interface TrafficContextValue {
   hasApiKey: boolean;
@@ -153,11 +155,12 @@ function makeIdleDirection(
 
 interface InnerProps {
   stations: StationData[];
+  hasApiKey: boolean;
   routesLib: google.maps.RoutesLibrary | null;
   children: React.ReactNode;
 }
 
-const TrafficStateManager: React.FC<InnerProps> = ({ stations, routesLib, children }) => {
+const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routesLib, children }) => {
 
   const [origin, setOrigin] = useState<LatLngPoint>(DEFAULT_UB_CENTER);
   const [originLabel, setOriginLabel] = useState<string>('Сүхбаатарын талбай (үндсэн)');
@@ -292,7 +295,7 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, routesLib, childr
 
   // Fetch all 4 cardinal corridors using Routes JS SDK wrapper (CORS-safe)
   useEffect(() => {
-    if (!MAPS_API_KEY) return;
+    if (!hasApiKey) return;
     if (!routesLib) return;
     if (lastFetchedBatchKeyRef.current === batchKey) return;
 
@@ -421,7 +424,7 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, routesLib, childr
     return () => {
       cancelled = true;
     };
-  }, [routesLib, batchKey, origin.lat, origin.lng]);
+  }, [hasApiKey, routesLib, batchKey, origin.lat, origin.lng]);
 
   const refreshTraffic = useCallback(() => {
     lastFetchedBatchKeyRef.current = null;
@@ -597,7 +600,7 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, routesLib, childr
 
   const value = useMemo<TrafficContextValue>(
     () => ({
-      hasApiKey: Boolean(MAPS_API_KEY),
+      hasApiKey,
       origin,
       originLabel,
       isUsingUserLocation,
@@ -622,6 +625,7 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, routesLib, childr
       removeSavedDestination,
     }),
     [
+      hasApiKey,
       origin,
       originLabel,
       isUsingUserLocation,
@@ -656,7 +660,7 @@ const TrafficWithMapsProvider: React.FC<{
 }> = ({ stations, children }) => {
   const routesLib = useMapsLibrary('routes');
   return (
-    <TrafficStateManager stations={stations} routesLib={routesLib}>
+    <TrafficStateManager stations={stations} hasApiKey={true} routesLib={routesLib}>
       {children}
     </TrafficStateManager>
   );
@@ -668,9 +672,32 @@ export const TrafficProvider: React.FC<{
   stations: StationData[];
   children: React.ReactNode;
 }> = ({ stations, children }) => {
-  if (!MAPS_API_KEY) {
+  const [mapsApiKey, setMapsApiKey] = useState<string>('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/maps-config', {
+      signal: controller.signal,
+      cache: 'no-store',
+      credentials: 'same-origin',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { apiKey?: unknown } | null) => {
+        if (!payload || typeof payload.apiKey !== 'string') return;
+        const cleaned = sanitizeMapsKey(payload.apiKey);
+        if (cleaned) {
+          setMapsApiKey(cleaned);
+        }
+      })
+      .catch(() => {
+        // Ignore network/abort errors; fallback map remains active
+      });
+    return () => controller.abort();
+  }, []);
+
+  if (!mapsApiKey) {
     return (
-      <TrafficStateManager stations={stations} routesLib={null}>
+      <TrafficStateManager stations={stations} hasApiKey={false} routesLib={null}>
         {children}
       </TrafficStateManager>
     );
@@ -678,7 +705,7 @@ export const TrafficProvider: React.FC<{
 
   return (
     <APIProvider
-      apiKey={MAPS_API_KEY}
+      apiKey={mapsApiKey}
       language="mn"
       region="MN"
       libraries={MAPS_LIBRARIES}

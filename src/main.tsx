@@ -5,7 +5,9 @@ import { testConnection } from './firebase.ts';
 import './index.css';
 
 // Tier 1 Google Maps Platform quota & auth failure listener
+let sawSpecificMapsConfigError = false;
 (window as Window & { gm_authFailure?: () => void }).gm_authFailure = () => {
+  if (sawSpecificMapsConfigError) return;
   window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
 };
 const origConsoleError = console.error;
@@ -20,6 +22,23 @@ console.error = (...args: unknown[]) => {
       }
     })
     .join(' ');
+  if (
+    msg.includes('RefererNotAllowedMapError') ||
+    msg.includes('InvalidKeyMapError') ||
+    msg.includes('ApiNotActivatedMapError') ||
+    msg.includes('BillingNotEnabledMapError')
+  ) {
+    sawSpecificMapsConfigError = true;
+    const reason = msg.includes('RefererNotAllowedMapError')
+      ? 'referer'
+      : msg.includes('ApiNotActivatedMapError')
+      ? 'api-disabled'
+      : msg.includes('BillingNotEnabledMapError')
+      ? 'billing'
+      : 'invalid-key';
+    window.dispatchEvent(new CustomEvent('gmp-config-error', { detail: { reason } }));
+    return;
+  }
   if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
   }

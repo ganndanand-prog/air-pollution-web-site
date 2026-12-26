@@ -9,6 +9,7 @@ import handler, {
   summarizeStations,
 } from './api/air.js';
 import insightHandler from './api/insight.js';
+import mapsConfigHandler from './api/maps-config.js';
 import { applyWeatherToStations, fetchUlaanbaatarWeather } from './api/_weather.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -123,6 +124,10 @@ async function startServer() {
 
   app.get('/api/insight', async (req, res) => {
     await insightHandler(req, res);
+  });
+
+  app.get('/api/maps-config', (req, res) => {
+    mapsConfigHandler(req, res);
   });
 
   if (process.env.NODE_ENV === 'production') {

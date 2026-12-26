@@ -74,6 +74,7 @@ export default function App() {
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
   const [isStationPickerOpen, setIsStationPickerOpen] = useState(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [gmpConfigError, setGmpConfigError] = useState<string | null>(null);
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.location.hash.startsWith('#/admin') : false
   );
@@ -99,8 +100,16 @@ export default function App() {
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
+    const handleConfigError = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ reason?: string }>).detail;
+      setGmpConfigError(detail?.reason || 'invalid-key');
+    };
     window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    window.addEventListener('gmp-config-error', handleConfigError);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+      window.removeEventListener('gmp-config-error', handleConfigError);
+    };
   }, []);
 
   const fetchAirData = useCallback(async (signal?: AbortSignal, forceRefresh = false) => {
@@ -300,21 +309,35 @@ export default function App() {
 
   return (
     <TrafficProvider stations={stations}>
-      {gmpQuotaExceeded && (
+      {gmpConfigError ? (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
+            {gmpConfigError === 'referer'
+              ? `Google Maps API түлхүүрийн HTTP referrer хязгаарлалтад ${typeof window !== 'undefined' ? window.location.origin : 'энэ домайн'}/* хаягийг нэмнэ үү.`
+              : gmpConfigError === 'api-disabled'
+              ? 'Google Cloud дээр Maps JavaScript API, Routes API болон Places API (New)-г идэвхжүүлнэ үү.'
+              : gmpConfigError === 'billing'
+              ? 'Google Cloud төслийн billing идэвхгүй байна. Billing-ээ шалгана уу.'
+              : 'Google Maps API түлхүүр буруу эсвэл хүчингүй байна. Vercel орчны хувьсагчаа шалгана уу.'}
           </span>
         </div>
+      ) : (
+        gmpQuotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )
       )}
 
       {/* Desktop Web Version (lg+) */}

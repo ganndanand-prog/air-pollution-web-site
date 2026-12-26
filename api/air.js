@@ -1,6 +1,5 @@
 import {
   Timestamp,
-  addDoc,
   collection,
   doc,
   getDoc,
@@ -8,18 +7,21 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
-  setDoc,
   where,
 } from 'firebase/firestore';
 import { db } from './_firebase.js';
 import { applyWeatherToStations, fetchUlaanbaatarWeather } from './_weather.js';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const CACHE_WRITE_COOLDOWN_MS = 5 * 60 * 1000 + 15 * 1000; // 5m15s buffer for Firestore rule cooldown
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
 const WAQI_V2_BOUNDS_URL = 'https://api.waqi.info/v2/map/bounds/';
 const WAQI_BOUNDS_URL = 'https://api.waqi.info/map/bounds/';
 const UB_LATLNG = '47.80,106.70,48.00,107.10';
+
+let inFlightAirRefresh = null;
 
 export function getWaqiToken() {
   const raw = process.env.WAQI_TOKEN || '';
@@ -381,8 +383,13 @@ export default async function handler(req, res) {
       return;
     }
 
+    const refreshPromise =
+      inFlightAirRefresh ||
+      (inFlightAirRefresh = fetchFromWaqi(waqiToken).finally(() => {
+        inFlightAirRefresh = null;
+      }));
     const [rawStations, weatherPayload] = await Promise.all([
-      fetchFromWaqi(waqiToken),
+      refreshPromise,
       weatherPromise,
     ]);
     const stations = applyWeatherToStations(rawStations.slice(0, 100), weatherPayload);
@@ -394,23 +401,43 @@ export default async function handler(req, res) {
     // 3. Compute per-station levels, city avg AQI, cleanest 3 & dirtiest 3
     const { avgAqi, level, cleanest3, dirtiest3 } = summarizeStations(stations);
 
-    // 4. Save cache/latest and readings/{autoId} with exact field names & serverTimestamp()
+    // 4. Save cache/latest and readings/{autoId} atomically inside a transaction
+    // so concurrent requests never hit the 5-minute rule cooldown and emit PERMISSION_DENIED.
     const cacheRef = doc(db, 'cache', 'latest');
     try {
-      await Promise.all([
-        setDoc(cacheRef, {
+      const wrote = await runTransaction(db, async (tx) => {
+        const currentSnap = await tx.get(cacheRef);
+        if (currentSnap.exists()) {
+          const { ms: existingMs } = toTimestampInfo(currentSnap.data()?.updatedAt);
+          if (existingMs && Date.now() - existingMs < CACHE_WRITE_COOLDOWN_MS) {
+            return false;
+          }
+        }
+        tx.set(cacheRef, {
           stations,
           avgAqi,
           level,
           updatedAt: serverTimestamp(),
-        }),
-        addDoc(collection(db, 'readings'), {
+        });
+        tx.set(doc(collection(db, 'readings')), {
           avgAqi,
           level,
           stationCount: stations.length,
           at: serverTimestamp(),
-        }),
-      ]);
+        });
+        return true;
+      });
+      if (!wrote) {
+        const freshAfterRace = await readFreshCache();
+        if (freshAfterRace) {
+          res.setHeader(
+            'Cache-Control',
+            forceRefresh ? 'no-store' : 's-maxage=60, stale-while-revalidate=120'
+          );
+          res.status(200).json(attachWeatherMetadata(freshAfterRace, weatherPayload));
+          return;
+        }
+      }
     } catch (writeErr) {
       const freshAfterRace = await readFreshCache();
       if (freshAfterRace) {

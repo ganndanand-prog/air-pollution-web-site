@@ -1,6 +1,8 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from './_firebase.js';
+
+const inFlightInsights = new Map();
 
 export const ADVICE_RULES = [
   {
@@ -179,119 +181,140 @@ export default async function handler(req, res) {
       return;
     }
 
-    // 3. Call Gemini Flash-Lite once with ONLY this station's data + matching rule row
-    const apiKey = getGeminiApiKey();
-    if (!apiKey) {
-      res.status(500).json({ error: 'GEMINI_API_KEY тохируулагдаагүй байна.' });
-      return;
-    }
+    // 3. Deduplicate concurrent generation + write for the same insightKey
+    const computeAndStore = async () => {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        const err = new Error('GEMINI_API_KEY тохируулагдаагүй байна.');
+        err.statusCode = 500;
+        throw err;
+      }
 
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
         },
-      },
-    });
-
-    const diff = stationAqi - avgAqi;
-    const comparisonText =
-      diff > 0
-        ? `хотын дундаж (${avgAqi})-аас ${diff} нэгжээр их`
-        : diff < 0
-        ? `хотын дундаж (${avgAqi})-аас ${Math.abs(diff)} нэгжээр бага`
-        : `хотын дундаж (${avgAqi})-тай тэнцүү`;
-
-    const prompt = [
-      `Станц: ${stationName}`,
-      `Агаарын бохирдлын тоо: ${stationAqi}`,
-      `Түвшин: ${rule.level} (${rule.range})`,
-      `Хотын дундаж бохирдлын тоо: ${avgAqi} (${comparisonText})`,
-      `Одоогийн цаг (УБ): ${hourStr}:00`,
-      `Зөвлөгөөний дүрэм — Маск: ${rule.mask} | Хэнд анхааруулах: ${rule.warnGroup}`,
-      '',
-      'Дээрх мэдээлэлд тулгуурлан Монгол хэлээр, энгийн хүмүүст ойлгомжтой, хэрэглэгч рүү "та" гэж хандсан яг 3 өгүүлбэр бич ("AQI" гэсэн англи товчлол бүү ашигла, "бохирдлын тоо" эсвэл "агаарын бохирдол" гэж бич):',
-      '1) Одоо ямар байна — тухайн станц орчимд бохирдлын тоо хэд, хотын дунджаас их эсвэл бага байгааг товч хэл (тоо өндөр байх тусам агаар муу гэдгийг ойлгомжтой илэрхийл).',
-      '2) Юу хийх — гарахдаа дээрх дүрэмд заасан яг тэр маскийг зүүх, хүүхэд, өндөр настан, амьсгалын өвчтэй хүн юу анхаарахыг шууд зөвлө.',
-      '3) Хэзээ — өнөөдөр гадуур гарах, цонх онгойлгоход аль цаг тохиромжтой эсвэл онгойлгохгүй байхыг зөвлө.',
-    ].join('\n');
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'Та Улаанбаатарын агаарын чанарын туслах. Хэрэглэгч рүү "та" гэж хандаж, "AQI" зэрэг англи товчлол хэрэглэлгүйгээр энгийн хүнд ойлгомжтой, айлгахгүй, товч шууд зөвлөгөө хэлбэрээр яг 3 өгүүлбэр бичнэ. Түвшин, тоо, маскны төрлийг огт өөрчилж шинээр зохиохгүй, зөвхөн өгөгдсөн дүрмийн утгыг ашиглана.',
-        maxOutputTokens: 200,
-        thinkingConfig: {
-          thinkingLevel: ThinkingLevel.MINIMAL,
-        },
-      },
-    });
-
-    const generatedText = (response.text || '').trim().slice(0, 1200);
-    if (!generatedText) {
-      res.status(502).json({ error: 'AI зөвлөгөө үүсгэхэд хоосон хариу ирлээ.' });
-      return;
-    }
-
-    // 4. Save to insights/{key} and return
-    try {
-      await setDoc(insightRef, {
-        text: generatedText,
-        level: rule.level,
-        station: stationUid,
-        createdAt: serverTimestamp(),
       });
-    } catch (writeErr) {
-      // Handle concurrent write race on create-only document
+
+      const diff = stationAqi - avgAqi;
+      const comparisonText =
+        diff > 0
+          ? `хотын дундаж (${avgAqi})-аас ${diff} нэгжээр их`
+          : diff < 0
+          ? `хотын дундаж (${avgAqi})-аас ${Math.abs(diff)} нэгжээр бага`
+          : `хотын дундаж (${avgAqi})-тай тэнцүү`;
+
+      const prompt = [
+        `Станц: ${stationName}`,
+        `Агаарын бохирдлын тоо: ${stationAqi}`,
+        `Түвшин: ${rule.level} (${rule.range})`,
+        `Хотын дундаж бохирдлын тоо: ${avgAqi} (${comparisonText})`,
+        `Одоогийн цаг (УБ): ${hourStr}:00`,
+        `Зөвлөгөөний дүрэм — Маск: ${rule.mask} | Хэнд анхааруулах: ${rule.warnGroup}`,
+        '',
+        'Дээрх мэдээлэлд тулгуурлан Монгол хэлээр, энгийн хүмүүст ойлгомжтой, хэрэглэгч рүү "та" гэж хандсан яг 3 өгүүлбэр бич ("AQI" гэсэн англи товчлол бүү ашигла, "бохирдлын тоо" эсвэл "агаарын бохирдол" гэж бич):',
+        '1) Одоо ямар байна — тухайн станц орчимд бохирдлын тоо хэд, хотын дунджаас их эсвэл бага байгааг товч хэл (тоо өндөр байх тусам агаар муу гэдгийг ойлгомжтой илэрхийл).',
+        '2) Юу хийх — гарахдаа дээрх дүрэмд заасан яг тэр маскийг зүүх, хүүхэд, өндөр настан, амьсгалын өвчтэй хүн юу анхаарахыг шууд зөвлө.',
+        '3) Хэзээ — өнөөдөр гадуур гарах, цонх онгойлгоход аль цаг тохиромжтой эсвэл онгойлгохгүй байхыг зөвлө.',
+      ].join('\n');
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'Та Улаанбаатарын агаарын чанарын туслах. Хэрэглэгч рүү "та" гэж хандаж, "AQI" зэрэг англи товчлол хэрэглэлгүйгээр энгийн хүнд ойлгомжтой, айлгахгүй, товч шууд зөвлөгөө хэлбэрээр яг 3 өгүүлбэр бичнэ. Түвшин, тоо, маскны төрлийг огт өөрчилж шинээр зохиохгүй, зөвхөн өгөгдсөн дүрмийн утгыг ашиглана.',
+          maxOutputTokens: 200,
+          thinkingConfig: {
+            thinkingLevel: ThinkingLevel.MINIMAL,
+          },
+        },
+      });
+
+      const generatedText = (response.text || '').trim().slice(0, 1200);
+      if (!generatedText) {
+        const err = new Error('AI зөвлөгөө үүсгэхэд хоосон хариу ирлээ.');
+        err.statusCode = 502;
+        throw err;
+      }
+
+      // 4. Create-only write inside a transaction so concurrent instances never trigger PERMISSION_DENIED on update
       try {
-        const racedSnap = await getDoc(insightRef);
-        if (racedSnap.exists()) {
-          const racedData = racedSnap.data();
-          res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-          res.status(200).json({
+        const txResult = await runTransaction(db, async (tx) => {
+          const snap = await tx.get(insightRef);
+          if (snap.exists()) {
+            return { cached: true, data: snap.data() };
+          }
+          tx.set(insightRef, {
+            text: generatedText,
+            level: rule.level,
+            station: stationUid,
+            createdAt: serverTimestamp(),
+          });
+          return { cached: false, data: null };
+        });
+
+        if (txResult.cached && txResult.data) {
+          return {
             key: insightKey,
-            text: racedData.text,
-            level: racedData.level || rule.level,
-            station: racedData.station || stationUid,
+            text: txResult.data.text,
+            level: txResult.data.level || rule.level,
+            station: txResult.data.station || stationUid,
             stationName,
             aqi: stationAqi,
             avgAqi,
             mask: rule.mask,
             warnGroup: rule.warnGroup,
             cached: true,
-            createdAt: toIsoTimestamp(racedData.createdAt),
-          });
-          return;
+            createdAt: toIsoTimestamp(txResult.data.createdAt),
+          };
         }
-      } catch {
-        // Ignore follow-up read error
+      } catch (writeErr) {
+        console.warn(
+          'api/insight Firestore write warning:',
+          writeErr instanceof Error ? writeErr.message : 'Unknown error'
+        );
       }
-      console.warn(
-        'api/insight Firestore write warning:',
-        writeErr instanceof Error ? writeErr.message : 'Unknown error'
-      );
+
+      return {
+        key: insightKey,
+        text: generatedText,
+        level: rule.level,
+        station: stationUid,
+        stationName,
+        aqi: stationAqi,
+        avgAqi,
+        mask: rule.mask,
+        warnGroup: rule.warnGroup,
+        cached: false,
+        createdAt: new Date().toISOString(),
+      };
+    };
+
+    let pending = inFlightInsights.get(insightKey);
+    if (!pending) {
+      pending = computeAndStore().finally(() => {
+        if (inFlightInsights.get(insightKey) === pending) {
+          inFlightInsights.delete(insightKey);
+        }
+      });
+      inFlightInsights.set(insightKey, pending);
     }
 
+    const payload = await pending;
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-    res.status(200).json({
-      key: insightKey,
-      text: generatedText,
-      level: rule.level,
-      station: stationUid,
-      stationName,
-      aqi: stationAqi,
-      avgAqi,
-      mask: rule.mask,
-      warnGroup: rule.warnGroup,
-      cached: false,
-      createdAt: new Date().toISOString(),
-    });
+    res.status(200).json(payload);
   } catch (err) {
+    const statusCode = Number(err?.statusCode) || 502;
     const msg = err instanceof Error ? err.message : 'Unknown error';
+    if (statusCode === 500) {
+      res.status(500).json({ error: msg });
+      return;
+    }
     console.error('api/insight error:', msg);
-    res.status(502).json({ error: 'AI зөвлөгөө авахад алдаа гарлаа.' });
+    res.status(502).json({ error: statusCode === 502 && msg.startsWith('AI ') ? msg : 'AI зөвлөгөө авахад алдаа гарлаа.' });
   }
 }

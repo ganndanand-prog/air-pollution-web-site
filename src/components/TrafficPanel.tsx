@@ -173,7 +173,11 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
           Google Maps идэвхжээгүй байна
         </h2>
         <p className="text-[14px] text-light-on-surface-variant leading-relaxed">
-          Замын хөдөлгөөний шууд мэдээлэл болон чиглэл бүрийн хугацааг харуулахын тулд Google Maps API түлхүүр тохируулсан байх шаардлагатай.
+          Замын хөдөлгөөний шууд мэдээлэл болон газрын зургийг харуулахын тулд Vercel дээр{' '}
+          <code className="px-1.5 py-0.5 rounded bg-light-surface-container-low text-light-on-surface text-[13px] font-mono">
+            GOOGLE_MAPS_API_KEY
+          </code>{' '}
+          орчны хувьсагчийг тохируулж дахин deploy хийнэ үү (Google Cloud дээр HTTP referrer хязгаарлалтад энэ домайныг нэмсэн эсэхээ шалгаарай).
         </p>
       </section>
     );
