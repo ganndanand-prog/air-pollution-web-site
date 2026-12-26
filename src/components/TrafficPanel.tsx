@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StationData, formatTimeHHMM } from '../data/airQualityData';
 import {
   DirectionTrafficResult,
@@ -26,6 +26,8 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
 }) => {
   const {
     hasApiKey,
+    isMapsConfigLoading,
+    quotaExceeded,
     origin,
     originLabel,
     isUsingUserLocation,
@@ -40,6 +42,8 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
     trafficError,
     showTrafficLayer,
     savedDestinations,
+    activateTraffic,
+    setTrafficScreenVisible,
     setShowTrafficLayer,
     selectDirection,
     locateUser,
@@ -49,6 +53,12 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
     saveDestination,
     removeSavedDestination,
   } = useTraffic();
+
+  useEffect(() => {
+    activateTraffic();
+    setTrafficScreenVisible(true);
+    return () => setTrafficScreenVisible(false);
+  }, [activateTraffic, setTrafficScreenVisible]);
 
   const readyDirections = useMemo(
     () => directions.filter((d) => d.status === 'ready'),
@@ -166,6 +176,15 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
     );
   };
 
+  if (!hasApiKey && isMapsConfigLoading) {
+    return (
+      <section className="bg-white/95 border border-light-outline-variant rounded-2xl p-6 flex items-center gap-3 text-[14px] text-light-on-surface-variant">
+        <Icon name="sync" className="text-[20px] text-light-primary animate-spin shrink-0" />
+        <span>Google Maps ачаалж байна...</span>
+      </section>
+    );
+  }
+
   if (!hasApiKey) {
     return (
       <section className="bg-white/95 border border-light-outline-variant rounded-2xl p-6 flex flex-col gap-2">
@@ -185,7 +204,7 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Control Strip: Location + 10-min Auto-Refresh Countdown + Manual Refresh */}
+      {/* Control Strip: Location + 30-min Auto-Refresh Countdown + Manual Refresh */}
       <section className="bg-white/95 border border-light-outline-variant/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-2 text-[14px] font-semibold text-light-on-surface min-w-0">
@@ -193,11 +212,9 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
             <span className="truncate">{originLabel}</span>
           </div>
           <p className="text-[12px] text-light-on-surface-variant tabular-nums">
-            10 мин тутам автоматаар шинэчилнэ
-            {' · '}
-            {lastUpdatedAt ? `Шинэчилсэн ${formatTimeHHMM(lastUpdatedAt)}` : 'Ачаалж байна'}
-            {' · '}
-            Дараагийнх {formatCountdownMMSS(nextRefreshMs)}
+            {quotaExceeded
+              ? 'Google Maps өдрийн хязгаарт хүрсэн тул автомат шинэчлэлт түр зогссон'
+              : `30 мин тутам автоматаар шинэчилнэ · ${lastUpdatedAt ? `Шинэчилсэн ${formatTimeHHMM(lastUpdatedAt)}` : 'Ачаалж байна'} · Дараагийнх ${formatCountdownMMSS(nextRefreshMs)}`}
           </p>
         </div>
 
@@ -490,7 +507,7 @@ export const TrafficPanel: React.FC<TrafficPanelProps> = ({
       </section>
 
       <p className="text-[12px] text-light-on-surface-variant px-1">
-        Замын хөдөлгөөний мэдээллийг Google Maps Platform-аас авч 10 минут тутам шинэчилнэ. Байршил таны хөтөчөөс зөвхөн тухайн мөчийн тооцоололд ашиглагдана.
+        Замын хөдөлгөөний мэдээллийг Google Maps Platform-аас авч 30 минут кэшилж, 30 минут тутам шинэчилнэ. Байршил таны хөтөчөөс зөвхөн тухайн мөчийн тооцоололд ашиглагдана.
       </p>
     </div>
   );

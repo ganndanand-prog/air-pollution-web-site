@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StationData, getAqiVisualTokens } from '../data/airQualityData';
 import { DEFAULT_UB_CENTER } from '../data/trafficTypes';
 import { GoogleTrafficMap } from './GoogleTrafficMap';
@@ -28,7 +28,12 @@ export const UlaanbaatarMap: React.FC<UlaanbaatarMapProps> = ({
     isUsingUserLocation,
     showTrafficLayer,
     setShowTrafficLayer,
+    activateMaps,
   } = useTraffic();
+
+  useEffect(() => {
+    activateMaps();
+  }, [activateMaps]);
 
   const selectedStation = stations.find((s) => s.id === selectedStationId);
   const mapCenter = selectedStation

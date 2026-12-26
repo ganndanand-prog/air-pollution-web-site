@@ -22,7 +22,11 @@ import {
   buildDirectionTargets,
   classifyTraffic,
   isQuotaError,
+  loadCachedCustomRoute,
+  loadCachedDirectionBatch,
   loadSavedDestinations,
+  persistCachedCustomRoute,
+  persistCachedDirectionBatch,
   persistSavedDestinations,
 } from '../data/trafficTypes';
 
@@ -32,6 +36,10 @@ function sanitizeMapsKey(raw: string | undefined): string {
 
 export interface TrafficContextValue {
   hasApiKey: boolean;
+  isMapsConfigLoading: boolean;
+  mapsActivated: boolean;
+  trafficActivated: boolean;
+  quotaExceeded: boolean;
   origin: LatLngPoint;
   originLabel: string;
   isUsingUserLocation: boolean;
@@ -46,6 +54,9 @@ export interface TrafficContextValue {
   trafficError: string | null;
   showTrafficLayer: boolean;
   savedDestinations: SavedDestination[];
+  activateMaps: () => void;
+  activateTraffic: () => void;
+  setTrafficScreenVisible: (visible: boolean) => void;
   setShowTrafficLayer: (show: boolean) => void;
   selectDirection: (dir: CardinalDirection | null) => void;
   locateUser: () => void;
@@ -155,18 +166,37 @@ function makeIdleDirection(
 
 interface InnerProps {
   stations: StationData[];
+  stationsReady: boolean;
   hasApiKey: boolean;
+  isMapsConfigLoading: boolean;
+  mapsActivated: boolean;
+  activateMaps: () => void;
   routesLib: google.maps.RoutesLibrary | null;
   children: React.ReactNode;
 }
 
-const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routesLib, children }) => {
+const TrafficStateManager: React.FC<InnerProps> = ({
+  stations,
+  stationsReady,
+  hasApiKey,
+  isMapsConfigLoading,
+  mapsActivated,
+  activateMaps,
+  routesLib,
+  children,
+}) => {
 
   const [origin, setOrigin] = useState<LatLngPoint>(DEFAULT_UB_CENTER);
   const [originLabel, setOriginLabel] = useState<string>('Сүхбаатарын талбай (үндсэн)');
   const [isUsingUserLocation, setIsUsingUserLocation] = useState<boolean>(false);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
+
+  const [trafficActivated, setTrafficActivated] = useState<boolean>(false);
+  const [isTrafficVisible, setIsTrafficVisible] = useState<boolean>(false);
+  const [quotaExceeded, setQuotaExceeded] = useState<boolean>(false);
+  const quotaBlockedRef = useRef<boolean>(false);
+  const configBlockedRef = useRef<boolean>(false);
 
   const [showTrafficLayer, setShowTrafficLayer] = useState<boolean>(true);
   const [selectedDirection, setSelectedDirection] = useState<CardinalDirection | null>('N');
@@ -202,27 +232,65 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
 
   const lastCustomKeyRef = useRef<string | null>(null);
   const customRequestIdRef = useRef<number>(0);
+  const bypassCacheRef = useRef<boolean>(false);
 
-  // Tick countdown timer every second (stops triggering re-renders when hidden)
+  // Listen for global quota exhaustion and config error events so automatic requests halt immediately
   useEffect(() => {
+    const handleGlobalQuota = () => {
+      quotaBlockedRef.current = true;
+      setQuotaExceeded(true);
+      setIsRefreshing(false);
+    };
+    const handleGlobalConfigError = () => {
+      configBlockedRef.current = true;
+      setIsRefreshing(false);
+    };
+    window.addEventListener('gmp-quota-exceeded', handleGlobalQuota);
+    window.addEventListener('gmp-config-error', handleGlobalConfigError);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', handleGlobalQuota);
+      window.removeEventListener('gmp-config-error', handleGlobalConfigError);
+    };
+  }, []);
+
+  const activateTraffic = useCallback(() => {
+    activateMaps();
+    setTrafficActivated(true);
+  }, [activateMaps]);
+
+  const setTrafficScreenVisible = useCallback((visible: boolean) => {
+    setIsTrafficVisible(visible);
+    if (visible) {
+      setNextRefreshAt((prev) =>
+        prev < Date.now() ? Date.now() + TRAFFIC_REFRESH_INTERVAL_MS : prev
+      );
+    }
+  }, []);
+
+  // Tick countdown timer only when Traffic screen is actively visible and not quota-blocked
+  useEffect(() => {
+    if (!trafficActivated || !isTrafficVisible || quotaExceeded) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         const current = Date.now();
         setNowTs(current);
-        if (current >= nextRefreshAt) {
+        if (current >= nextRefreshAt && !quotaBlockedRef.current && !configBlockedRef.current) {
+          bypassCacheRef.current = true;
           setNextRefreshAt(current + TRAFFIC_REFRESH_INTERVAL_MS);
           setRefreshNonce((prev) => prev + 1);
         }
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [nextRefreshAt]);
+  }, [trafficActivated, isTrafficVisible, quotaExceeded, nextRefreshAt]);
 
-  const originKey = `${origin.lat.toFixed(4)},${origin.lng.toFixed(4)}`;
+  // Round to 3 decimals (~110m) so minor GPS jitter doesn't re-trigger 4 Routes API calls
+  const originKey = `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}`;
   const targetCoordsKey = targets
-    .map((t) => `${t.direction}:${t.destination.lat.toFixed(4)},${t.destination.lng.toFixed(4)}`)
+    .map((t) => `${t.direction}:${t.destination.lat.toFixed(3)},${t.destination.lng.toFixed(3)}`)
     .join('|');
-  const batchKey = `${originKey}::${targetCoordsKey}::r${refreshNonce}`;
+  const routeCacheKey = `${originKey}::${targetCoordsKey}`;
+  const batchKey = `${routeCacheKey}::r${refreshNonce}`;
 
   const locateUser = useCallback(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -293,11 +361,37 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
     };
   }, []);
 
-  // Fetch all 4 cardinal corridors using Routes JS SDK wrapper (CORS-safe)
+  // Hydrate cached 4-direction results immediately when available so we avoid calling Routes API
   useEffect(() => {
-    if (!hasApiKey) return;
-    if (!routesLib) return;
+    if (!stationsReady || bypassCacheRef.current) return;
+    const cached = loadCachedDirectionBatch(routeCacheKey);
+    if (!cached) return;
+    setDirections(cached.directions);
+    setLastUpdatedAt(cached.updatedAt);
+    setNextRefreshAt(cached.fetchedAtMs + TRAFFIC_REFRESH_INTERVAL_MS);
+    setTrafficError(null);
+  }, [stationsReady, routeCacheKey]);
+
+  // Fetch 4 cardinal corridors lazily (only when Traffic screen is opened & stations are ready)
+  // and sequentially so a quota error stops the remaining calls immediately.
+  useEffect(() => {
+    if (!trafficActivated || !stationsReady || !hasApiKey || !routesLib) return;
+    if (quotaBlockedRef.current || configBlockedRef.current) return;
     if (lastFetchedBatchKeyRef.current === batchKey) return;
+
+    if (!bypassCacheRef.current) {
+      const cached = loadCachedDirectionBatch(routeCacheKey);
+      if (cached) {
+        lastFetchedBatchKeyRef.current = batchKey;
+        setDirections(cached.directions);
+        setLastUpdatedAt(cached.updatedAt);
+        setNextRefreshAt(cached.fetchedAtMs + TRAFFIC_REFRESH_INTERVAL_MS);
+        setTrafficError(null);
+        setIsRefreshing(false);
+        return;
+      }
+    }
+    bypassCacheRef.current = false;
 
     let cancelled = false;
     const currentTargets = targetsRef.current;
@@ -357,16 +451,46 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
           updatedAt: new Date().toISOString(),
         };
       } catch (err: unknown) {
-        if (isQuotaError(err)) {
+        const quotaHit = isQuotaError(err);
+        if (quotaHit) {
+          quotaBlockedRef.current = true;
+          setQuotaExceeded(true);
           dispatchQuotaEvent();
         }
         return {
           ...makeIdleDirection(target, 'error'),
-          errorMessage: isQuotaError(err)
-            ? 'Google Maps квот хэтэрсэн байна.'
+          errorMessage: quotaHit
+            ? 'Google Maps өдрийн хязгаарт хүрсэн байна.'
             : 'Замын мэдээлэл авахад алдаа гарлаа.',
         };
       }
+    };
+
+    const runBatchSequentially = async (): Promise<DirectionTrafficResult[]> => {
+      const results: DirectionTrafficResult[] = [];
+      let stoppedAfterError: string | null = null;
+      for (const target of currentTargets) {
+        if (quotaBlockedRef.current) {
+          results.push({
+            ...makeIdleDirection(target, 'error'),
+            errorMessage: 'Google Maps өдрийн хязгаарт хүрсэн байна.',
+          });
+          continue;
+        }
+        if (stoppedAfterError) {
+          results.push({
+            ...makeIdleDirection(target, 'error'),
+            errorMessage: stoppedAfterError,
+          });
+          continue;
+        }
+        const result = await computeSingleDirection(target);
+        results.push(result);
+        if (result.status === 'error') {
+          stoppedAfterError = result.errorMessage || 'Замын мэдээлэл авахад алдаа гарлаа.';
+        }
+      }
+      return results;
     };
 
     let activePromise: Promise<DirectionTrafficResult[]>;
@@ -384,7 +508,7 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
         })
       );
 
-      activePromise = Promise.all(currentTargets.map(computeSingleDirection));
+      activePromise = runBatchSequentially();
       inFlightBatchRef.current = { key: batchKey, promise: activePromise };
     }
 
@@ -399,8 +523,17 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
         setIsRefreshing(false);
         const hasAnySuccess = results.some((r) => r.status === 'ready');
         if (hasAnySuccess) {
-          setLastUpdatedAt(new Date().toISOString());
+          const nowMs = Date.now();
+          const updatedIso = new Date(nowMs).toISOString();
+          setLastUpdatedAt(updatedIso);
+          setNextRefreshAt(nowMs + TRAFFIC_REFRESH_INTERVAL_MS);
           setTrafficError(null);
+          persistCachedDirectionBatch({
+            cacheKey: routeCacheKey,
+            fetchedAtMs: nowMs,
+            updatedAt: updatedIso,
+            directions: results,
+          });
         } else {
           const firstErr = results.find((r) => r.errorMessage)?.errorMessage;
           setTrafficError(
@@ -416,6 +549,8 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
         lastFetchedBatchKeyRef.current = batchKey;
         setIsRefreshing(false);
         if (isQuotaError(err)) {
+          quotaBlockedRef.current = true;
+          setQuotaExceeded(true);
           dispatchQuotaEvent();
         }
         setTrafficError('Google Maps замын мэдээллийг шинэчлэхэд алдаа гарлаа.');
@@ -424,11 +559,16 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
     return () => {
       cancelled = true;
     };
-  }, [hasApiKey, routesLib, batchKey, origin.lat, origin.lng]);
+  }, [trafficActivated, stationsReady, hasApiKey, routesLib, batchKey, routeCacheKey, origin.lat, origin.lng]);
 
   const refreshTraffic = useCallback(() => {
+    quotaBlockedRef.current = false;
+    configBlockedRef.current = false;
+    bypassCacheRef.current = true;
+    setQuotaExceeded(false);
     lastFetchedBatchKeyRef.current = null;
     lastCustomKeyRef.current = null;
+    setTrafficActivated(true);
     setNextRefreshAt(Date.now() + TRAFFIC_REFRESH_INTERVAL_MS);
     setRefreshNonce((prev) => prev + 1);
   }, []);
@@ -441,13 +581,51 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
       lat: number;
       lng: number;
     }) => {
-      const requestKey = `${origin.lat.toFixed(4)},${origin.lng.toFixed(4)}->${target.lat.toFixed(4)},${target.lng.toFixed(4)}`;
-      if (lastCustomKeyRef.current === requestKey && activeCustomRoute?.status === 'ready') {
+      const requestKey = `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}->${target.lat.toFixed(3)},${target.lng.toFixed(3)}`;
+      if (
+        lastCustomKeyRef.current === requestKey &&
+        (activeCustomRoute?.status === 'ready' || activeCustomRoute?.status === 'loading')
+      ) {
         setSelectedDirection(null);
         return;
       }
 
       setSelectedDirection(null);
+
+      // Serve fresh cached custom route within 30 minutes without calling Routes API
+      const cachedCustom = loadCachedCustomRoute(requestKey);
+      if (cachedCustom) {
+        lastCustomKeyRef.current = requestKey;
+        setActiveCustomRoute({
+          ...cachedCustom.route,
+          id: target.id,
+          destinationName: target.name,
+          destinationAddress: target.address,
+        });
+        return;
+      }
+
+      if (quotaBlockedRef.current) {
+        setActiveCustomRoute({
+          id: target.id,
+          destinationName: target.name,
+          destinationAddress: target.address,
+          destination: { lat: target.lat, lng: target.lng },
+          status: 'error',
+          errorMessage: 'Google Maps өдрийн хязгаарт хүрсэн тул түр зогслоо.',
+          distanceMeters: 0,
+          durationMinutes: 0,
+          normalMinutes: 0,
+          delayMinutes: 0,
+          trafficRatio: 1,
+          severity: 'clear',
+          severityLabel: 'Хязгаарт хүрсэн',
+          path: [],
+          speedSegments: [],
+          updatedAt: new Date().toISOString(),
+        });
+        return;
+      }
 
       if (!routesLib) {
         setActiveCustomRoute({
@@ -532,7 +710,7 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
         const normalMinutes = Math.max(1, Math.round(staticMillis / 60000));
         const classified = classifyTraffic(durationMinutes, normalMinutes);
 
-        setActiveCustomRoute({
+        const nextCustomRoute: CustomRouteResult = {
           id: target.id,
           destinationName: target.name,
           destinationAddress: target.address,
@@ -548,10 +726,19 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
           path: normalizePath(rawRoute.path),
           speedSegments: normalizeSpeedSegments(rawRoute.speedPaths),
           updatedAt: new Date().toISOString(),
+        };
+        setActiveCustomRoute(nextCustomRoute);
+        persistCachedCustomRoute({
+          cacheKey: requestKey,
+          fetchedAtMs: Date.now(),
+          route: nextCustomRoute,
         });
       } catch (err: unknown) {
         if (requestId !== customRequestIdRef.current) return;
-        if (isQuotaError(err)) {
+        const quotaHit = isQuotaError(err);
+        if (quotaHit) {
+          quotaBlockedRef.current = true;
+          setQuotaExceeded(true);
           dispatchQuotaEvent();
         }
         setActiveCustomRoute((prev) =>
@@ -559,8 +746,8 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
             ? {
                 ...prev,
                 status: 'error',
-                errorMessage: isQuotaError(err)
-                  ? 'Google Maps квот хэтэрсэн байна.'
+                errorMessage: quotaHit
+                  ? 'Google Maps өдрийн хязгаарт хүрсэн байна.'
                   : 'Замын хугацааг тооцоход алдаа гарлаа.',
               }
             : null
@@ -601,6 +788,10 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
   const value = useMemo<TrafficContextValue>(
     () => ({
       hasApiKey,
+      isMapsConfigLoading,
+      mapsActivated,
+      trafficActivated,
+      quotaExceeded,
       origin,
       originLabel,
       isUsingUserLocation,
@@ -615,6 +806,9 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
       trafficError,
       showTrafficLayer,
       savedDestinations,
+      activateMaps,
+      activateTraffic,
+      setTrafficScreenVisible,
       setShowTrafficLayer,
       selectDirection,
       locateUser,
@@ -626,6 +820,10 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
     }),
     [
       hasApiKey,
+      isMapsConfigLoading,
+      mapsActivated,
+      trafficActivated,
+      quotaExceeded,
       origin,
       originLabel,
       isUsingUserLocation,
@@ -641,6 +839,9 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
       trafficError,
       showTrafficLayer,
       savedDestinations,
+      activateMaps,
+      activateTraffic,
+      setTrafficScreenVisible,
       selectDirection,
       locateUser,
       refreshTraffic,
@@ -656,11 +857,22 @@ const TrafficStateManager: React.FC<InnerProps> = ({ stations, hasApiKey, routes
 
 const TrafficWithMapsProvider: React.FC<{
   stations: StationData[];
+  stationsReady: boolean;
+  mapsActivated: boolean;
+  activateMaps: () => void;
   children: React.ReactNode;
-}> = ({ stations, children }) => {
+}> = ({ stations, stationsReady, mapsActivated, activateMaps, children }) => {
   const routesLib = useMapsLibrary('routes');
   return (
-    <TrafficStateManager stations={stations} hasApiKey={true} routesLib={routesLib}>
+    <TrafficStateManager
+      stations={stations}
+      stationsReady={stationsReady}
+      hasApiKey={true}
+      isMapsConfigLoading={false}
+      mapsActivated={mapsActivated}
+      activateMaps={activateMaps}
+      routesLib={routesLib}
+    >
       {children}
     </TrafficStateManager>
   );
@@ -670,11 +882,21 @@ const MAPS_LIBRARIES: ('routes' | 'places' | 'marker')[] = ['routes', 'places', 
 
 export const TrafficProvider: React.FC<{
   stations: StationData[];
+  stationsReady?: boolean;
   children: React.ReactNode;
-}> = ({ stations, children }) => {
+}> = ({ stations, stationsReady = true, children }) => {
+  const [mapsActivated, setMapsActivated] = useState<boolean>(false);
   const [mapsApiKey, setMapsApiKey] = useState<string>('');
+  const [isMapsConfigLoading, setIsMapsConfigLoading] = useState<boolean>(true);
+  const configFetchedRef = useRef<boolean>(false);
+
+  const activateMaps = useCallback(() => {
+    setMapsActivated(true);
+  }, []);
 
   useEffect(() => {
+    if (!mapsActivated || configFetchedRef.current) return;
+    configFetchedRef.current = true;
     const controller = new AbortController();
     fetch('/api/maps-config', {
       signal: controller.signal,
@@ -691,13 +913,24 @@ export const TrafficProvider: React.FC<{
       })
       .catch(() => {
         // Ignore network/abort errors; fallback map remains active
+      })
+      .finally(() => {
+        setIsMapsConfigLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [mapsActivated]);
 
-  if (!mapsApiKey) {
+  if (!mapsActivated || !mapsApiKey) {
     return (
-      <TrafficStateManager stations={stations} hasApiKey={false} routesLib={null}>
+      <TrafficStateManager
+        stations={stations}
+        stationsReady={stationsReady}
+        hasApiKey={false}
+        isMapsConfigLoading={mapsActivated ? isMapsConfigLoading : true}
+        mapsActivated={mapsActivated}
+        activateMaps={activateMaps}
+        routesLib={null}
+      >
         {children}
       </TrafficStateManager>
     );
@@ -710,7 +943,14 @@ export const TrafficProvider: React.FC<{
       region="MN"
       libraries={MAPS_LIBRARIES}
     >
-      <TrafficWithMapsProvider stations={stations}>{children}</TrafficWithMapsProvider>
+      <TrafficWithMapsProvider
+        stations={stations}
+        stationsReady={stationsReady}
+        mapsActivated={mapsActivated}
+        activateMaps={activateMaps}
+      >
+        {children}
+      </TrafficWithMapsProvider>
     </APIProvider>
   );
 };

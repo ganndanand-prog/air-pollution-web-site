@@ -67,7 +67,8 @@ export interface SavedDestination {
   lng: number;
 }
 
-export const TRAFFIC_REFRESH_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
+export const TRAFFIC_REFRESH_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+export const TRAFFIC_CACHE_TTL_MS = TRAFFIC_REFRESH_INTERVAL_MS;
 export const DEFAULT_UB_CENTER: LatLngPoint = { lat: 47.9188, lng: 106.9176 };
 
 export const DIRECTION_META: Record<
@@ -297,7 +298,7 @@ export function isQuotaError(err: unknown): boolean {
     upper.includes('OVERQUOTAMAPERROR') ||
     upper.includes('QUOTAEXCEEDEDERROR') ||
     upper.includes('QUOTA') ||
-    upper.includes('429')
+    /\b429\b/.test(upper)
   );
 }
 
@@ -331,3 +332,100 @@ export function persistSavedDestinations(items: SavedDestination[]): void {
     // Ignore storage quota errors
   }
 }
+
+const DIRECTION_CACHE_KEY = 'agaar_ub_traffic_directions_cache_v1';
+const CUSTOM_ROUTE_CACHE_KEY = 'agaar_ub_traffic_custom_cache_v1';
+const MAX_CUSTOM_ROUTE_CACHE_ENTRIES = 12;
+
+export interface CachedDirectionBatch {
+  cacheKey: string;
+  fetchedAtMs: number;
+  updatedAt: string;
+  directions: DirectionTrafficResult[];
+}
+
+export interface CachedCustomRouteEntry {
+  cacheKey: string;
+  fetchedAtMs: number;
+  route: CustomRouteResult;
+}
+
+export function loadCachedDirectionBatch(
+  cacheKey: string,
+  maxAgeMs: number = TRAFFIC_CACHE_TTL_MS
+): CachedDirectionBatch | null {
+  try {
+    const raw = localStorage.getItem(DIRECTION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedDirectionBatch> | null;
+    if (
+      !parsed ||
+      parsed.cacheKey !== cacheKey ||
+      typeof parsed.fetchedAtMs !== 'number' ||
+      !Number.isFinite(parsed.fetchedAtMs) ||
+      typeof parsed.updatedAt !== 'string' ||
+      !Array.isArray(parsed.directions) ||
+      parsed.directions.length === 0
+    ) {
+      return null;
+    }
+    const age = Date.now() - parsed.fetchedAtMs;
+    if (age < 0 || age >= maxAgeMs) return null;
+    const hasReady = parsed.directions.some((d) => d && d.status === 'ready');
+    if (!hasReady) return null;
+    return parsed as CachedDirectionBatch;
+  } catch {
+    return null;
+  }
+}
+
+export function persistCachedDirectionBatch(entry: CachedDirectionBatch): void {
+  try {
+    localStorage.setItem(DIRECTION_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadCachedCustomRoute(
+  cacheKey: string,
+  maxAgeMs: number = TRAFFIC_CACHE_TTL_MS
+): CachedCustomRouteEntry | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_ROUTE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const match = parsed.find(
+      (item): item is CachedCustomRouteEntry =>
+        item &&
+        item.cacheKey === cacheKey &&
+        typeof item.fetchedAtMs === 'number' &&
+        Number.isFinite(item.fetchedAtMs) &&
+        item.route &&
+        item.route.status === 'ready'
+    );
+    if (!match) return null;
+    const age = Date.now() - match.fetchedAtMs;
+    if (age < 0 || age >= maxAgeMs) return null;
+    return match;
+  } catch {
+    return null;
+  }
+}
+
+export function persistCachedCustomRoute(entry: CachedCustomRouteEntry): void {
+  try {
+    const raw = localStorage.getItem(CUSTOM_ROUTE_CACHE_KEY);
+    const existing: CachedCustomRouteEntry[] = raw ? JSON.parse(raw) : [];
+    const safeList = Array.isArray(existing) ? existing : [];
+    const next = [entry, ...safeList.filter((item) => item?.cacheKey !== entry.cacheKey)].slice(
+      0,
+      MAX_CUSTOM_ROUTE_CACHE_ENTRIES
+    );
+    localStorage.setItem(CUSTOM_ROUTE_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+

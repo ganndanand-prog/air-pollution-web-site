@@ -99,6 +99,8 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
     nextRefreshMs,
     lastUpdatedAt: trafficUpdatedAt,
     isRefreshing: trafficRefreshing,
+    trafficActivated,
+    quotaExceeded,
   } = useTraffic();
   const aqiTokens = getAqiVisualTokens(station.aqi);
   const adviceData = ADVICE_CONTENT[airMode][uxGroup];
@@ -148,7 +150,9 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
     activeNavView === 'dashboard'
       ? `${station.district} · Шинэчилсэн ${formatTimeHHMM(updatedAt)}`
       : activeNavView === 'traffic'
-      ? `Google Maps шууд · Шинэчилсэн ${formatTimeHHMM(trafficUpdatedAt)} · Дараагийнх ${formatCountdownMMSS(nextRefreshMs)}`
+      ? quotaExceeded
+        ? 'Google Maps өдрийн хязгаарт хүрсэн тул автомат шинэчлэлт түр зогссон'
+        : `Google Maps шууд · Шинэчилсэн ${formatTimeHHMM(trafficUpdatedAt)} · Дараагийнх ${formatCountdownMMSS(nextRefreshMs)}`
       : `${station.name} · Бохирдол ${station.aqi} · ${station.level}`;
 
   return (
@@ -665,32 +669,40 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
                 <Icon name="directions_car" className="text-[18px] text-light-primary shrink-0" />
                 <span className="font-semibold text-light-on-surface">Замын түгжрэл:</span>
                 <span className="tabular-nums text-[12px]">
-                  {trafficRefreshing ? 'Шинэчилж байна...' : `Дараагийн шинэчлэлт ${formatCountdownMMSS(nextRefreshMs)}`}
+                  {quotaExceeded
+                    ? 'Google Maps өдрийн хязгаарт хүрсэн'
+                    : trafficRefreshing
+                    ? 'Шинэчилж байна...'
+                    : trafficActivated
+                    ? `Дараагийн шинэчлэлт ${formatCountdownMMSS(nextRefreshMs)}`
+                    : 'Шууд түгжрэл болон 4 чиглэлийн хугацааг шалгах'}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-                {liveDirections.map((dir) => (
-                  <span key={dir.direction} className="text-light-on-surface">
-                    {dir.directionLabel} ({dir.destinationName}){' '}
-                    {dir.status === 'ready' ? (
-                      <>
-                        <strong>{dir.durationMinutes} мин</strong> ·{' '}
-                        <span className={SEVERITY_STYLES[dir.severity].textClass}>
-                          {dir.severityLabel}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-light-on-surface-variant">...</span>
-                    )}
-                  </span>
-                ))}
+                {trafficActivated &&
+                  !quotaExceeded &&
+                  liveDirections.map((dir) => (
+                    <span key={dir.direction} className="text-light-on-surface">
+                      {dir.directionLabel} ({dir.destinationName}){' '}
+                      {dir.status === 'ready' ? (
+                        <>
+                          <strong>{dir.durationMinutes} мин</strong> ·{' '}
+                          <span className={SEVERITY_STYLES[dir.severity].textClass}>
+                            {dir.severityLabel}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-light-on-surface-variant">...</span>
+                      )}
+                    </span>
+                  ))}
                 <button
                   type="button"
                   onClick={() => onChangeDesktopView('traffic')}
                   className="font-semibold text-light-primary hover:underline whitespace-nowrap"
                 >
-                  Дэлгэрэнгүй
+                  {trafficActivated ? 'Дэлгэрэнгүй' : 'Шалгах'}
                 </button>
               </div>
             </footer>

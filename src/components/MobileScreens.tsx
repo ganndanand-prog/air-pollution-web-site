@@ -160,7 +160,12 @@ export const TodayScreen: React.FC<SharedScreenProps> = ({
   onLocateMe,
   onOpenTraffic,
 }) => {
-  const { directions: liveDirections, nextRefreshMs } = useTraffic();
+  const {
+    directions: liveDirections,
+    nextRefreshMs,
+    trafficActivated,
+    quotaExceeded,
+  } = useTraffic();
   const readyDirections = liveDirections.filter((d) => d.status === 'ready');
   const aqiTokens = getAqiVisualTokens(station.aqi);
 
@@ -352,7 +357,11 @@ export const TodayScreen: React.FC<SharedScreenProps> = ({
             )}
           </div>
           <p className="text-[12px] text-light-on-surface-variant tabular-nums">
-            Google Maps шууд · Дараагийн шинэчлэлт {formatCountdownMMSS(nextRefreshMs)}
+            {quotaExceeded
+              ? 'Google Maps өдрийн хязгаарт хүрсэн тул түр зогссон'
+              : trafficActivated
+              ? `Google Maps шууд · Дараагийн шинэчлэлт ${formatCountdownMMSS(nextRefreshMs)}`
+              : 'Шууд түгжрэл болон 4 чиглэлийн хугацааг шалгах'}
           </p>
           {readyDirections.length > 0 ? (
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -375,10 +384,24 @@ export const TodayScreen: React.FC<SharedScreenProps> = ({
                 </button>
               ))}
             </div>
-          ) : (
+          ) : quotaExceeded ? (
+            <p className="text-[13px] text-light-on-surface-variant">
+              Түгжрэлийн мэдээлэл одоогоор түр хязгаарлагдсан байна.
+            </p>
+          ) : trafficActivated ? (
             <p className="text-[13px] text-light-on-surface-variant">
               Чиглэл бүрийн хугацааг ачаалж байна...
             </p>
+          ) : (
+            onOpenTraffic && (
+              <button
+                type="button"
+                onClick={onOpenTraffic}
+                className="self-start min-h-[38px] px-4 rounded-xl bg-light-primary text-white text-[13px] font-medium hover:opacity-95 transition-opacity"
+              >
+                Түгжрэл шалгах
+              </button>
+            )
           )}
         </section>
 
@@ -406,13 +429,18 @@ export const TrafficScreen: React.FC<SharedScreenProps> = ({
   isLocating,
   onLocateMe,
 }) => {
-  const { nextRefreshMs, lastUpdatedAt, refreshTraffic, isRefreshing } = useTraffic();
+  const { nextRefreshMs, lastUpdatedAt, refreshTraffic, isRefreshing, quotaExceeded } =
+    useTraffic();
 
   return (
     <>
       <MobileTopHeader
         title="Замын түгжрэл"
-        subtitle={`Дараагийнх ${formatCountdownMMSS(nextRefreshMs)}`}
+        subtitle={
+          quotaExceeded
+            ? 'Хязгаарт хүрсэн'
+            : `Дараагийнх ${formatCountdownMMSS(nextRefreshMs)}`
+        }
         updatedAt={lastUpdatedAt ?? updatedAt}
         isLoading={isLoading || isRefreshing}
         isLocating={isLocating}

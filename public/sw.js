@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agaar-ub-v2';
+const CACHE_NAME = 'agaar-ub-v3';
 const PRECACHE_URLS = ['/', '/manifest.webmanifest', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {

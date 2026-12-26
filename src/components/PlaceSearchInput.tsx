@@ -39,13 +39,19 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
   const biasLat = biasCenter.lat;
   const biasLng = biasCenter.lng;
 
+  const widgetRef = useRef<
+    (HTMLElement & { locationBias?: { center: { lat: number; lng: number }; radius: number } }) | null
+  >(null);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!placesLib || !container) return;
 
     const AutocompleteCtor = (
       placesLib as unknown as {
-        PlaceAutocompleteElement?: new (options?: Record<string, unknown>) => HTMLElement;
+        PlaceAutocompleteElement?: new (options?: Record<string, unknown>) => HTMLElement & {
+          locationBias?: { center: { lat: number; lng: number }; radius: number };
+        };
       }
     ).PlaceAutocompleteElement;
 
@@ -60,6 +66,7 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
     widget.setAttribute('placeholder', placeholder);
     widget.style.width = '100%';
     widget.style.display = 'block';
+    widgetRef.current = widget;
 
     const handleSelect = async (evt: Event) => {
       try {
@@ -94,8 +101,26 @@ export const PlaceSearchInput: React.FC<PlaceSearchInputProps> = ({
       if (container.contains(widget)) {
         container.removeChild(widget);
       }
+      widgetRef.current = null;
     };
-  }, [placesLib, biasLat, biasLng, placeholder]);
+  // Only instantiate the widget once per placesLib lifecycle
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placesLib]);
+
+  useEffect(() => {
+    const widget = widgetRef.current;
+    if (!widget) return;
+    widget.locationBias = {
+      center: { lat: biasLat, lng: biasLng },
+      radius: 30000,
+    };
+  }, [biasLat, biasLng]);
+
+  useEffect(() => {
+    const widget = widgetRef.current;
+    if (!widget) return;
+    widget.setAttribute('placeholder', placeholder);
+  }, [placeholder]);
 
   return (
     <div

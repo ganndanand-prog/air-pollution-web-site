@@ -74,6 +74,7 @@ export default function App() {
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
   const [isStationPickerOpen, setIsStationPickerOpen] = useState(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [dismissedQuotaBanner, setDismissedQuotaBanner] = useState(false);
   const [gmpConfigError, setGmpConfigError] = useState<string | null>(null);
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.location.hash.startsWith('#/admin') : false
@@ -308,7 +309,7 @@ export default function App() {
   }
 
   return (
-    <TrafficProvider stations={stations}>
+    <TrafficProvider stations={stations} stationsReady={hasAirLoaded}>
       {gmpConfigError ? (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -322,8 +323,8 @@ export default function App() {
           </span>
         </div>
       ) : (
-        gmpQuotaExceeded && (
-          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        gmpQuotaExceeded && !dismissedQuotaBanner && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 pl-4 pr-10 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}
               <a
@@ -336,6 +337,14 @@ export default function App() {
               </a>{' '}
               for instructions to update your account.
             </span>
+            <button
+              type="button"
+              onClick={() => setDismissedQuotaBanner(true)}
+              aria-label="Хаах"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-amber-800 hover:bg-amber-100 transition-colors"
+            >
+              <Icon name="close" className="text-[16px]" />
+            </button>
           </div>
         )
       )}
