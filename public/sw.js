@@ -84,3 +84,79 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(request))
   );
 });
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'УБ-ын агаар',
+    body: '',
+    url: '/',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        payload = {
+          title: typeof parsed.title === 'string' && parsed.title ? parsed.title : payload.title,
+          body: typeof parsed.body === 'string' ? parsed.body : '',
+          url: typeof parsed.url === 'string' && parsed.url ? parsed.url : '/',
+        };
+      }
+    } catch {
+      payload.body = event.data.text();
+    }
+  }
+
+  let safeUrl = '/';
+  try {
+    const resolved = new URL(payload.url, self.location.origin);
+    if (resolved.protocol === 'https:' || resolved.protocol === 'http:') {
+      safeUrl = resolved.href;
+    }
+  } catch {
+    safeUrl = '/';
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-512.png',
+      data: { url: safeUrl },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  const rawUrl = event.notification?.data?.url || '/';
+  let targetUrl = self.location.origin + '/';
+  try {
+    const resolved = new URL(rawUrl, self.location.origin);
+    if (
+      resolved.origin === self.location.origin &&
+      (resolved.protocol === 'https:' || resolved.protocol === 'http:')
+    ) {
+      targetUrl = resolved.href;
+    }
+  } catch {
+    targetUrl = self.location.origin + '/';
+  }
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url === targetUrl && 'focus' in client) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      })
+  );
+});
+

@@ -25,6 +25,7 @@ import { AqiScaleBar } from './AqiScaleBar';
 import { Icon } from './Icon';
 import { InstallAppButton } from './InstallAppButton';
 import { ProductImage } from './ProductImage';
+import { PushNotifyButton } from './PushNotifyButton';
 import { useTraffic } from './TrafficContext';
 import { TrafficPanel } from './TrafficPanel';
 import { UlaanbaatarMap } from './UlaanbaatarMap';
@@ -203,6 +204,8 @@ export const TodayScreen: React.FC<SharedScreenProps> = ({
       />
 
       <main className="flex-1 px-4 pt-2 pb-4 flex flex-col gap-4 max-w-2xl mx-auto w-full">
+        <PushNotifyButton variant="mobile" />
+
         {locationMessage && (
           <p className="text-[12px] font-medium text-light-on-surface-variant text-center">
             {locationMessage}

@@ -26,6 +26,7 @@ import { AqiScaleBar } from './AqiScaleBar';
 import { Icon } from './Icon';
 import { InstallAppButton } from './InstallAppButton';
 import { ProductImage } from './ProductImage';
+import { PushNotifyButton } from './PushNotifyButton';
 import { useTraffic } from './TrafficContext';
 import { TrafficPanel } from './TrafficPanel';
 import { UlaanbaatarMap } from './UlaanbaatarMap';
@@ -348,18 +349,21 @@ export const DesktopDashboard: React.FC<DesktopDashboardProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isLoading}
-            className="min-h-[40px] px-4 rounded-xl bg-white/95 border border-light-outline-variant text-[13px] font-medium text-light-on-surface hover:bg-white flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
-          >
-            <Icon
-              name="refresh"
-              className={`text-[17px] text-light-primary ${isLoading ? 'animate-spin' : ''}`}
-            />
-            <span>{isLoading ? 'Шинэчилж байна...' : 'Шинэчлэх'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <PushNotifyButton variant="desktop" />
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="min-h-[40px] px-4 rounded-xl bg-white/95 border border-light-outline-variant text-[13px] font-medium text-light-on-surface hover:bg-white flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+            >
+              <Icon
+                name="refresh"
+                className={`text-[17px] text-light-primary ${isLoading ? 'animate-spin' : ''}`}
+              />
+              <span>{isLoading ? 'Шинэчилж байна...' : 'Шинэчлэх'}</span>
+            </button>
+          </div>
         </header>
 
         {errorMessage && (

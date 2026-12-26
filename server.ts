@@ -10,6 +10,8 @@ import handler, {
 } from './api/air.js';
 import insightHandler from './api/insight.js';
 import mapsConfigHandler from './api/maps-config.js';
+import pushKeyHandler from './api/push-key.js';
+import alertHandler from './api/alert.js';
 import { applyWeatherToStations, fetchUlaanbaatarWeather } from './api/_weather.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -128,6 +130,14 @@ async function startServer() {
 
   app.get('/api/maps-config', (req, res) => {
     mapsConfigHandler(req, res);
+  });
+
+  app.get('/api/push-key', (req, res) => {
+    pushKeyHandler(req, res);
+  });
+
+  app.get('/api/alert', async (req, res) => {
+    await alertHandler(req, res);
   });
 
   if (process.env.NODE_ENV === 'production') {

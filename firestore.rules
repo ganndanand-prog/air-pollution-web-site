@@ -122,6 +122,29 @@ service cloud.firestore {
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function isValidPushSubId(id) {
+      return id is string
+        && id.size() == 64
+        && id.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidPushSub(data) {
+      return data.keys().hasAll(['endpoint', 'p256dh', 'auth', 'createdAt'])
+        && data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'createdAt'])
+        && data.endpoint is string
+        && data.endpoint.size() >= 1
+        && data.endpoint.size() < 1000
+        && data.endpoint.matches('^https://(fcm\\.googleapis\\.com/|web\\.push\\.apple\\.com/|updates\\.push\\.services\\.mozilla\\.com/|[a-zA-Z0-9-]+\\.notify\\.windows\\.com/)')
+        && data.p256dh is string
+        && data.p256dh.size() >= 1
+        && data.p256dh.size() < 200
+        && data.auth is string
+        && data.auth.size() >= 1
+        && data.auth.size() < 100
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
     // Air quality cache document (cache/latest), written via Firebase JS SDK in api/air.js (5m cooldown)
     match /cache/{cacheId} {
       allow get: if isValidId(cacheId) && cacheId == 'latest';
@@ -184,6 +207,13 @@ service cloud.firestore {
           && incoming().clicks == existing().clicks + 1)
       );
       allow delete: if false;
+    }
+
+    // Web Push subscriptions (pushSubs/{sha256Hex}), create-once and immutable
+    match /pushSubs/{subId} {
+      allow read: if true;
+      allow create: if isValidPushSubId(subId) && isValidPushSub(incoming());
+      allow update, delete: if false;
     }
 
     // Connectivity probe path (client checks reachability without needing read access)

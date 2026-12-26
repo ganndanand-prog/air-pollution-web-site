@@ -158,6 +158,38 @@
         }
       },
       "required": ["partner", "title", "active", "views", "clicks"]
+    },
+    "PushSub": {
+      "title": "PushSub",
+      "description": "Web Push notification subscription keyed by SHA-256 hex of the endpoint URL",
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 999,
+          "pattern": "^https://(fcm\\.googleapis\\.com/|web\\.push\\.apple\\.com/|updates\\.push\\.services\\.mozilla\\.com/|[a-zA-Z0-9-]+\\.notify\\.windows\\.com/)",
+          "description": "Browser push service endpoint URL"
+        },
+        "p256dh": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 199,
+          "description": "Base64url-encoded client P-256 public key"
+        },
+        "auth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 99,
+          "description": "Base64url-encoded client auth secret"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when subscription was created"
+        }
+      },
+      "required": ["endpoint", "p256dh", "auth", "createdAt"]
     }
   },
   "firestore": {
@@ -184,6 +216,12 @@
         "$ref": "#/entities/Ad"
       },
       "description": "Advertisements readable when active or by admin, managed by admin, with atomic +1 view/click counters"
+    },
+    "/pushSubs/{subId}": {
+      "schema": {
+        "$ref": "#/entities/PushSub"
+      },
+      "description": "Web Push subscriptions readable for alert dispatch, create-once with strict endpoint validation, immutable"
     }
   }
 }
